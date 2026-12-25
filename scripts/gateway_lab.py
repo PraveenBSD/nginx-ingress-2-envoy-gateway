@@ -4,7 +4,6 @@ import os
 import shutil
 import socket
 import subprocess
-from contextlib import contextmanager
 from html import escape
 from pathlib import Path
 
@@ -104,21 +103,3 @@ def compare(path, *, version="1.1", body=None, size=None, expected=None):
     if expected and codes != expected:
         raise AssertionError(f"Expected {expected}, observed {codes}. Check for an active solution.")
     return results
-
-
-@contextmanager
-def solution(name):
-    """Only undo a change made by this exercise."""
-    from dashboard import server
-    if name not in server.SOLUTIONS:
-        raise ValueError(list(server.SOLUTIONS))
-    if server.active_fix():
-        raise RuntimeError("An experiment is already active. See recovery at the end.")
-    print((server.FIX_DIR / (name + ".yaml")).read_text())
-    try:
-        server.change_fix(name, True)
-        yield
-    finally:
-        if server.active_fix() == name:
-            server.change_fix(name, False)
-        print("Baseline restored.")

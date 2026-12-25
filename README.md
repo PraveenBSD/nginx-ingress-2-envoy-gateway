@@ -43,6 +43,14 @@ The final cleanup commands are commented out so you can keep experimenting. Stop
 
 Start with `00-start-here.ipynb` in `notebooks/`, then open files 01 through 08 in order. Each phase has its own exercises, checkpoint and navigation links. Run All executes the current phase. The notebooks share the Minikube cluster, so you can close each kernel when you finish.
 
+## Try a change by hand
+
+In Phase 03, read the YAML inside each `kubectl apply` cell before running it. Phases 04 through 06 pair editable curl requests with the comparison tables. The curl cells open temporary port forwards and close them when the cell finishes.
+
+In Phase 07, run one cell at a time. Compare the original responses, apply a manifest, retest Envoy, then run the delete and retry cells before starting another fix. If interrupted, use the matching rollback cell or Exercise 8.2. Editing a notebook cell changes what you apply to the cluster. The files in `manifests/` stay unchanged.
+
+To check the notebook YAML against the CLI examples, run `python3 scripts/check_notebook_manifests.py` from the repository root.
+
 ## Further reading
 
 [Environment](docs/environment.md) · [Migration](docs/migration.md) · [Annotation equivalents](docs/annotations.md) · [Scenario results](docs/scenarios.md) · [Optional CLI and dashboard](docs/tools.md)
