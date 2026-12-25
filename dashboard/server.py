@@ -1,6 +1,9 @@
 """Local-only migration lab control panel. No third-party Python dependencies."""
 import json
-import manifests
+if __package__:
+    from . import manifests
+else:
+    import manifests
 import os
 import re
 import selectors
@@ -38,7 +41,7 @@ for family in ("inter", "spacegrotesk", "jetbrainsmono"):
 
 
 def kubectl(*args):
-    result = sp.run(K + list(args), capture_output=True, text=True, timeout=8)
+    result = sp.run(K + list(args), capture_output=True, text=True, timeout=260 if "wait" in args else 8)
     if result.returncode:
         raise RuntimeError(result.stderr.strip().splitlines()[-1] if result.stderr else "kubectl failed")
     return result.stdout
@@ -136,6 +139,14 @@ def run(action):
         job.update(state="failed", log=str(exc))
     finally:
         busy.release()
+
+
+def lab_host(path):
+    # Route by the request path. The caller never supplies a destination.
+    resource = re.split(r"[?#]", path, maxsplit=1)[0]
+    diagnostic = ("/api/reviews/photo", "/api/products/mug/image", "/api/store/maintenance",
+          "/shipping/rates", "/api/orders/../products", "/api//products")
+    return  "echo.localhost" if resource.startswith(diagnostic) else "localhost"
 
 
 def probe(name, path, version, payload, host="echo.localhost", follow=True, is_json=False):
@@ -262,11 +273,7 @@ class Handler(BaseHTTPRequestHandler):
             if (not re.fullmatch(r"/[!-~]{0,2047}", path) or version not in ("1.0", "1.1", "2")
                     or method not in ("GET", "POST")):
                 raise ValueError()
-            # Route by the request path. The caller never supplies a destination.
-            resource = re.split(r"[?#]", path, maxsplit=1)[0]
-            diagnostic = ("/api/reviews/photo", "/api/products/mug/image", "/api/store/maintenance",
-                          "/shipping/rates", "/api/orders/../products", "/api//products")
-            host = "echo.localhost" if resource.startswith(diagnostic) else "localhost"
+            host = lab_host(path)
             is_json = data.get("json") is True
             payload = None
             if method == "POST":

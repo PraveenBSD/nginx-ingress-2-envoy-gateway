@@ -4,7 +4,31 @@ Run the same requests through community ingress-nginx and Envoy Gateway on a sin
 
 **Local comparison only.** The legacy controller is retired and these versions are for reproducibility. Use an isolated disposable profile. Do not expose it publicly, use real credentials or install these manifests in a shared cluster. This guide does not target the F5 NGINX controller.
 
-## Run it
+## Start here · Local Jupyter workshop
+
+[Open the guided notebook](Gateway-Lab.ipynb) for a walkthrough of a store API migration. GitHub previews the instructions. Execute cells on your laptop in JupyterLab or VS Code. No hosted lab or dashboard process is required.
+
+**Install first** on Linux or a Linux environment with Docker access
+
+- Git, Bash, Python 3.10+ with pip and venv, OpenSSL and curl with HTTP/2 support.
+- [Docker](https://docs.docker.com/engine/install/) running as your regular user, [Minikube](https://minikube.sigs.k8s.io/docs/start/), [kubectl](https://kubernetes.io/docs/tasks/tools/) and [Helm 3](https://helm.sh/docs/v3/intro/install/).
+- Reserve 3 CPUs, 4 GB RAM and local ports 18080, 18443 and 19443. Allow internet access for packages, container images and charts. The lab was tested on Linux.
+
+**Clone and launch**
+
+```bash
+git clone https://github.com/PraveenBSD/nginx-ingress-2-envoy-gateway.git
+cd nginx-ingress-2-envoy-gateway
+bash start-notebook.sh
+```
+
+The launcher creates an isolated .venv, installs notebook dependencies and opens JupyterLab on loopback. If the browser does not open, use the local URL printed in your terminal. Choose the Python 3 kernel from this environment. Keep that terminal running. To use VS Code instead, run `bash start-notebook.sh --install-only`, open the cloned folder, select .venv/bin/python as the notebook kernel and open Gateway-Lab.ipynb.
+
+**Inside the notebook** review the setup cells and press Shift+Enter to step through them or use Run All. The notebook starts or reuses the ingress-envoy-lab profile, installs controllers, builds the store, provisions TLS and routes, sends real requests, tries five temporary fixes, restores the baseline and runs 97 checks. Do not run another copy at the same time. Setup replaces the certificate and updates deployments in this named profile.
+
+The final cleanup commands are commented out so you can keep experimenting. Stop the lab when finished with `minikube stop -p ingress-envoy-lab`. Stop Jupyter with Ctrl+C. Rerun the launcher to resume. The optional CLI and dashboard below use the same lab.
+
+## Run from the command line
 
 On Linux with Docker running, install Minikube, kubectl, Helm 3, Bash, Python 3.9+, OpenSSL and curl with HTTP/2. Reserve 3 CPUs, 4 GB RAM, outbound registry access and localhost ports 18080, 18443 and 19443. The first run downloads several images.
 
