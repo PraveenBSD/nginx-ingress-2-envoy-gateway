@@ -50,3 +50,9 @@ From the repository root run `python3 dashboard/server.py`, then open [localhost
 3. **Tests** runs the 69 checks and filters failures. The setup and test pages display the latest job output. Wait for one action to finish before starting another. Avoid running the CLI suite at the same time.
 
 Timing is the curl transfer time including TLS, excluding port-forward startup. Compare headers individually. The status summary compares code and raw body, so a different source field counts as a difference. Custom POST sends raw text and does not set a JSON content type. Only enter sample data.
+
+### Inspect scenario YAML
+
+After sending a request, expand **Ingress YAML** or **HTTPRoute & supporting YAML** under the corresponding response. Use the resource selector to inspect the Service, Gateway, GatewayClass, EnvoyProxy and any route-specific policy or filter. **Copy YAML** copies one document at a time. The source filename appears above each snippet.
+
+These are repository examples selected by hostname and path. They show the relevant rule even for a deliberate mismatch such as /exact/. They do not include live cluster edits, controller-generated configuration or Secret contents.

@@ -99,6 +99,47 @@ el('scenario').onchange = () => {
   el('request').requestSubmit();
 };
 preview();
+function yamlPanel(id, docs) {
+  const panel = node('details', '', 'yaml-panel');
+  const label = id === 'nginx' ? 'Ingress YAML' : 'HTTPRoute & supporting YAML';
+  panel.append(node('summary', label));
+  if (!docs?.length) {
+    panel.append(node('p','Source manifests unavailable. Check the lab files.','explain'));
+    return panel;
+  }
+  const picker = node('select');
+  picker.setAttribute('aria-label', id === 'nginx' ? 'NGINX resource' : 'Envoy resource');
+  docs.forEach((doc,i) => picker.append(new Option(doc.name, i)));
+  const file = node('span','','yaml-file');
+  const copy = node('button','Copy YAML','tab');
+  const tools = node('div','','row');
+  tools.append(file,copy);
+  const code = node('pre');
+  code.tabIndex = 0;
+  code.setAttribute('aria-label',label);
+  picker.onchange = () => {
+    const doc = docs[picker.selectedIndex];
+    file.textContent = doc.file;
+    code.textContent = doc.yaml;
+    code.scrollTop = code.scrollLeft = 0;
+    copy.textContent = 'Copy YAML';
+  };
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      copy.textContent = 'Copied';
+    } catch {
+      // Mobile browsers on plain HTTP may lack the Clipboard API.
+      const selection = window.getSelection();
+      selection.selectAllChildren(code);
+      copy.textContent = document.execCommand('copy') ? 'Copied' : 'Select & copy';
+    }
+  };
+  picker.onchange();
+  panel.append(picker,tools,code);
+  return panel;
+}
+
 function response(id, result) {
   const container = el(id);
   const top = node('div','','row');
@@ -149,6 +190,7 @@ function response(id, result) {
     container.append(tabs);
   }
   container.append(pre);
+  if (result) container.append(yamlPanel(id, result.manifests));
 }
 el('request').onsubmit = async event => {
   event.preventDefault();

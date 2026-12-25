@@ -1,5 +1,6 @@
 """Local-only migration lab control panel. No third-party Python dependencies."""
 import json
+import manifests
 import os
 import re
 import selectors
@@ -209,6 +210,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with ThreadPoolExecutor(2) as pool:
                 results = list(pool.map(lambda n: probe(n, path, version, payload, host), ["nginx", "envoy"]))
+            try:
+                for result, docs in zip(results, manifests.examples(host, path)):
+                    result["manifests"] = docs
+            except OSError as exc:
+                self.log_error("Cannot read lab examples: %s", exc)
             self.reply(200, results)
         finally:
             busy.release()

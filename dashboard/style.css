@@ -103,3 +103,17 @@ article pre{min-height:0;max-height:280px;font-size:13px}
   #health{margin-left:0}
   .bar{justify-content:space-between}
 }
+
+.yaml-panel{border-top:1px solid var(--line);padding:0 18px 14px}
+.yaml-panel:not([open]){padding-bottom:0}
+.yaml-panel summary{padding:14px 0;color:var(--green);font-size:14px;font-weight:650;cursor:pointer}
+.yaml-panel select{width:100%;min-width:0;font-size:14px;background:#f8fafc}
+.yaml-panel .row{margin:9px 0;gap:4px}
+.yaml-file{color:var(--muted);font:12px/1.4 ui-monospace,monospace;overflow-wrap:anywhere}
+.yaml-panel .tab{border:1px solid var(--line);color:var(--green)}
+.yaml-panel pre{margin:0;background:#102436;color:#d4f3ea;white-space:pre;max-height:390px;padding:14px;tab-size:2;line-height:1.65}
+@media(max-width:600px){
+  .yaml-panel{padding-inline:12px}
+  .yaml-panel select{font-size:16px;padding:9px 5px}
+  .yaml-panel pre{font-size:12px;max-height:48vh}
+}
