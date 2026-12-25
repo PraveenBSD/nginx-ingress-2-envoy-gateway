@@ -41,6 +41,7 @@ The final cleanup commands are commented out so you can keep experimenting. Stop
 | [05](notebooks/02-compare-requests/05-trailing-slashes-and-redirects.ipynb) | Trace redirects and URL changes |
 | [06](notebooks/02-compare-requests/06-http-versions-uploads-and-fixed-responses.ipynb) | Test HTTP versions, uploads and fixed responses |
 | [07](notebooks/03-policies-and-fixes/07-ingress-annotations-to-envoy-policies.ipynb) | Compare CORS, rate limits, cookie affinity and timeouts |
+| [07a](notebooks/03-policies-and-fixes/07a-canary-routing.ipynb) | Route a catalog canary by header, cookie and weight |
 | [08](notebooks/03-policies-and-fixes/08-test-compatibility-fixes.ipynb) | Apply and undo five compatibility changes |
 | [09](notebooks/03-policies-and-fixes/09-verify-and-clean-up.ipynb) | Verify the baseline and finish |
 

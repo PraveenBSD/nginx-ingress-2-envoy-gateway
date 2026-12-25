@@ -11,6 +11,7 @@ Use the browser’s Find command with the annotation suffix. Entries give migrat
 | [03 · Routes](../notebooks/01-build-the-lab/03-ingress-to-httproute.ipynb) and [08 · Fixes](../notebooks/03-policies-and-fixes/08-test-compatibility-fixes.ipynb) | Regex and prefix rewrites, exact replacement, encoded and repeated slashes |
 | [06 · Uploads](../notebooks/02-compare-requests/06-http-versions-uploads-and-fixed-responses.ipynb) | Body limits, HTTP versions and fixed responses |
 | [07 · Policies](../notebooks/03-policies-and-fixes/07-ingress-annotations-to-envoy-policies.ipynb) | CORS preflight and GET, local rate rejection, cookie replay and a slow backend |
+| [07a · Canary](../notebooks/03-policies-and-fixes/07a-canary-routing.ipynb) | Two versions, exact and regex headers, cookie priority and weighted traffic |
 
 Only the specific cases above have runnable examples. The remaining entries are design guidance. For controller-wide `use-http2` and `proxy-set-headers`, see the [ConfigMap reference](https://github.com/kubernetes/ingress-nginx/blob/controller-v1.12.6/docs/user-guide/nginx-configuration/configmap.md). Downstream ALPN and HTTPRoute RequestHeaderModifier address different parts of that configuration.
 
@@ -96,7 +97,7 @@ If interrupted, run the cleanup cell in Phase 07. It deletes only the policy exa
 | `backend-protocol`, `proxy-http-version` | Use Service appProtocol where applicable, BackendTLSPolicy for TLS and GRPCRoute for gRPC. Confirm the actual upstream protocol. |
 | `http2-push-preload` | Review Link preload behavior at the application. HTTP/2 negotiation alone does not enable server push. |
 | `default-backend`, `custom-http-errors` | Use a fallback HTTPRoute for unmatched paths. Review BackendTrafficPolicy.responseOverride for upstream errors. Check gateway-generated errors separately. |
-| `canary`, `canary-weight`, `canary-weight-total` | Use weighted backendRefs. Convert ratios and verify distribution over many requests. |
+| `canary`, `canary-weight`, `canary-weight-total` | Use weighted backendRefs. In ingress-nginx v1.12.6 totals below 100 still use 100. Convert the effective ratio and sample both proxies. |
 | `canary-by-header`, `canary-by-header-value`, `canary-by-header-pattern` | Match headers on a higher priority rule. Check regex support and precedence against weighted traffic. |
 | `canary-by-cookie` | Use a carefully scoped Cookie match or app-assigned cohort header. Test multiple cookie orderings and boundaries. |
 | `mirror-target` | HTTPRoute RequestMirror with a backend reference. Keep side effects and sensitive data away from shadow systems. |

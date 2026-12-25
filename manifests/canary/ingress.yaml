@@ -1,0 +1,40 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: catalog-stable
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: echo.localhost
+      http:
+        paths:
+          - path: /api/products/featured
+            pathType: Exact
+            backend:
+              service:
+                name: catalog-stable
+                port: {number: 80}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: catalog-preview
+  annotations:
+    nginx.ingress.kubernetes.io/canary: "true"
+    nginx.ingress.kubernetes.io/canary-by-header: X-Catalog
+    nginx.ingress.kubernetes.io/canary-by-header-value: staff
+    nginx.ingress.kubernetes.io/canary-by-cookie: catalog
+    nginx.ingress.kubernetes.io/canary-weight: "250"
+    nginx.ingress.kubernetes.io/canary-weight-total: "1000"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: echo.localhost
+      http:
+        paths:
+          - path: /api/products/featured
+            pathType: Exact
+            backend:
+              service:
+                name: catalog-preview
+                port: {number: 80}

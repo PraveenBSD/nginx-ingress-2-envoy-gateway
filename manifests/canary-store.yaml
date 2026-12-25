@@ -1,0 +1,117 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: catalog-stable
+data:
+  echo.py: |
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import socket
+    import time
+
+    class Store(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b"stable\n"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Stock", "available")
+            self.end_headers()
+            self.wfile.write(body)
+
+    ThreadingHTTPServer(("0.0.0.0", 8080), Store).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-stable
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: catalog-stable}
+  template:
+    metadata:
+      labels: {app: catalog-stable}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: catalog-stable
+          image: python:3.12-alpine
+          command: ["python", "-B", "/app/echo.py"]
+          securityContext:
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          readinessProbe:
+            tcpSocket: {port: 8080}
+          volumeMounts:
+            - {name: code, mountPath: /app}
+      volumes:
+        - name: code
+          configMap: {name: catalog-stable}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-stable
+spec:
+  selector: {app: catalog-stable}
+  ports:
+    - {port: 80, targetPort: 8080}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: catalog-preview
+data:
+  echo.py: |
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import socket
+    import time
+
+    class Store(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b"preview\n"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Stock", "available")
+            self.end_headers()
+            self.wfile.write(body)
+
+    ThreadingHTTPServer(("0.0.0.0", 8080), Store).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-preview
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: catalog-preview}
+  template:
+    metadata:
+      labels: {app: catalog-preview}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: catalog-preview
+          image: python:3.12-alpine
+          command: ["python", "-B", "/app/echo.py"]
+          securityContext:
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          readinessProbe:
+            tcpSocket: {port: 8080}
+          volumeMounts:
+            - {name: code, mountPath: /app}
+      volumes:
+        - name: code
+          configMap: {name: catalog-preview}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-preview
+spec:
+  selector: {app: catalog-preview}
+  ports:
+    - {port: 80, targetPort: 8080}

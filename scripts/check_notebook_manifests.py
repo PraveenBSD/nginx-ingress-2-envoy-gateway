@@ -32,4 +32,5 @@ if __name__ == "__main__":
     manifests = ROOT / "manifests"
     check("03", [manifests / f"{name}.yaml" for name in ("ingress", "gateway", "routes", "slashes")])
     check("07", (manifests / "annotations").glob("*.yaml"))
+    check("07a", (manifests / "canary").glob("*.yaml"))
     check("08", (manifests / "solutions").glob("*.yaml"))
