@@ -1,6 +1,6 @@
 # 04 · What changed on the wire?
 
-Run `./04-scenarios/test.sh` from the root after setup. [Recorded output](results.txt) covers 69 requests against the pinned versions. [compare.py](compare.py) asserts the differences below. Results reflect these manifests and can change with listener settings, versions and application behavior.
+Run `./04-scenarios/test.sh` from the root after setup. [Recorded output](results.txt) covers 77 requests against the pinned versions. [compare.py](compare.py) asserts the differences below. Results reflect these manifests and can change with listener settings, versions and application behavior.
 
 ## 1. Trailing slash and matching
 
@@ -90,3 +90,16 @@ The app reports its incoming path, forwarded protocol and effective scheme in X-
 ## 7. Legacy HTTP
 
 With HTTP/1.0 plus a Host header, NGINX accepted /api/ and Envoy returned 426. The requested version is shown in the composer and the response version in each card. They can differ.
+
+## 8. Get user without a rewrite
+
+Use slash.test with the FastAPI endpoint registered at /api/get-user/. Neither proxy has a rewrite rule for this path. The Python middleware echoes the raw path in X-Lab-Path even on an application redirect.
+
+| Suffix after get-user | Python directly | NGINX | Envoy |
+|---|---|---|---|
+| / | 200 | 200 | 200 |
+| none | 307 | 307 | 307 |
+| // | 404 | 404 | 200 after internal slash merging |
+| %2F | 200 | 200 | 307 from Envoy, no Python path header |
+
+The missing-slash response contains the Python header and an absolute HTTPS Location. The encoded slash produces a relative Location on Envoy. Replaying the redirect hides this distinction, so inspect the first response.

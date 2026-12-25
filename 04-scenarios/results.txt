@@ -50,6 +50,10 @@ PASS envoy   HTTP/2 /upload 65537B 413 HTTP/2
 PASS nginx   FastAPI /rewrite/users/ 200 /users direct
 PASS nginx   FastAPI /prefix/users/ 307 /users/ https://slash.test/users
 PASS nginx   FastAPI /users/ 307 /users/ https://slash.test/users
+PASS nginx   FastAPI /api/get-user/ 200 /api/get-user/ direct
+PASS nginx   FastAPI /api/get-user 307 /api/get-user https://slash.test/api/get-user/
+PASS nginx   FastAPI /api/get-user// 404 /api/get-user// direct
+PASS nginx   FastAPI /api/get-user%2F 200 /api/get-user%2F direct
 PASS nginx   FastAPI /teams 307 /teams https://slash.test/teams/
 PASS nginx   FastAPI /strict/users/ 404 /strict/users/ direct
 PASS nginx   FastAPI /orders/ 307 /orders/ https://slash.test/orders
@@ -60,6 +64,10 @@ PASS nginx   HTTP/1.0 /api/ 200 response HTTP/1.1
 PASS envoy   FastAPI /rewrite/users/ 307 /users/ https://slash.test/users
 PASS envoy   FastAPI /prefix/users/ 307 /users/ https://slash.test/users
 PASS envoy   FastAPI /users/ 307 /users/ https://slash.test/users
+PASS envoy   FastAPI /api/get-user/ 200 /api/get-user/ direct
+PASS envoy   FastAPI /api/get-user 307 /api/get-user https://slash.test/api/get-user/
+PASS envoy   FastAPI /api/get-user// 200 /api/get-user/ direct
+PASS envoy   FastAPI /api/get-user%2F 307 proxy /api/get-user/
 PASS envoy   FastAPI /teams 307 /teams https://slash.test/teams/
 PASS envoy   FastAPI /strict/users/ 404 /strict/users/ direct
 PASS envoy   FastAPI /orders/ 307 /orders/ https://slash.test/orders

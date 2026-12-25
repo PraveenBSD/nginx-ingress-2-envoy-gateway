@@ -25,8 +25,8 @@ def request(name, path, version="1.1", size=None, host="lab.test"):
     with open(".lab/body", "rb") as stream:
         body = stream.read()
     with open(".lab/headers") as stream:
-        headers = stream.read().lower()
-    return int(status), protocol, body, headers
+        headers = stream.read()
+    return int(status), protocol, body, headers if host == "slash.test" else headers.lower()
 
 
 def check(name, path, status=200, *, target=None, version="1.1", size=None):
@@ -96,9 +96,9 @@ def python_check(proxy, path, target, status, location=None, size=None):
     case = f"{proxy:7} FastAPI {path}"
     try:
         code, _, body, headers = request(proxy, path, size=size, host="slash.test")
-        fields = dict(line.split(": ", 1) for line in headers.splitlines() if ": " in line)
+        fields = {key.lower(): value for key, sep, value in (line.partition(": ") for line in headers.splitlines()) if sep}
         scheme = "http" if path == "/untrusted/" else "https"
-        expected = (status, target, location, "https", scheme)
+        expected = (status, target, location, "https" if target else None, scheme if target else None)
         actual = (code, fields.get("x-lab-path"), fields.get("location"),
                   fields.get("x-lab-proto"), fields.get("x-lab-scheme"))
         if actual != expected:
@@ -107,7 +107,7 @@ def python_check(proxy, path, target, status, location=None, size=None):
             data = json.loads(body)
             if data["method"] != ("POST" if size else "GET") or data["bytes"] != (size or 0):
                 raise ValueError(data)
-        print("PASS", case, code, target, location or "direct")
+        print("PASS", case, code, target or "proxy", location or "direct")
     except (ValueError, KeyError, subprocess.CalledProcessError) as error:
         failures.append(case)
         print("FAIL", case, error)
@@ -121,6 +121,14 @@ for proxy in ("nginx", "envoy"):
         python_check(proxy, "/rewrite/users/", "/users/", 307, base + "/users")
     python_check(proxy, "/prefix/users/", "/users/", 307, base + "/users")
     python_check(proxy, "/users/", "/users/", 307, base + "/users")
+    python_check(proxy, "/api/get-user/", "/api/get-user/", 200)
+    python_check(proxy, "/api/get-user", "/api/get-user", 307, base + "/api/get-user/")
+    if proxy == "nginx":
+        python_check(proxy, "/api/get-user//", "/api/get-user//", 404)
+        python_check(proxy, "/api/get-user%2F", "/api/get-user%2F", 200)
+    else:
+        python_check(proxy, "/api/get-user//", "/api/get-user/", 200)
+        python_check(proxy, "/api/get-user%2F", None, 307, "/api/get-user/")
     python_check(proxy, "/teams", "/teams", 307, base + "/teams/")
     python_check(proxy, "/strict/users/", "/strict/users/", 404)
     python_check(proxy, "/orders/", "/orders/", 307, base + "/orders", 24)

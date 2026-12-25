@@ -7,6 +7,10 @@ function node(tag, text, cls = '') {
 }
 const presets = [
   ['FastAPI', 'Regex vs prefix rewrite', '/rewrite/users/', 'The regex removes /rewrite and the final slash. FastAPI receives /users directly.', 'The prefix rule keeps the final slash. FastAPI sees /users/ and redirects to /users.'],
+  ['FastAPI', 'Get user · trailing slash', '/api/get-user/', 'The registered path reaches Python unchanged. FastAPI returns 200.'],
+  ['FastAPI', 'Get user · missing slash', '/api/get-user', 'FastAPI receives the slashless path and sends a 307 to /api/get-user/. The proxy passes it through.'],
+  ['FastAPI', 'Get user · double slash', '/api/get-user//', 'Both slashes reach Python. FastAPI returns 404.', 'Envoy merges the two slashes internally. Python receives /api/get-user/ and returns 200.'],
+  ['FastAPI', 'Get user · encoded slash', '/api/get-user%2F', 'Python receives the encoded path and matches the decoded endpoint.', 'Envoy sends a 307 to /api/get-user/ before the request reaches Python.'],
   ['FastAPI', 'Prefix removal only', '/prefix/users/', 'Only /prefix is removed. FastAPI redirects /users/ to /users.'],
   ['FastAPI', 'Extra trailing slash', '/users/', 'The proxy preserves /users/. FastAPI redirects to the registered path /users.'],
   ['FastAPI', 'Missing trailing slash', '/teams', 'FastAPI adds the slash because the endpoint is registered as /teams/.'],
@@ -236,7 +240,7 @@ document.querySelectorAll('[data-action]').forEach(button => button.onclick = as
 });
 function drawChecks() {
   const failed = checks.filter(line=>line.startsWith('FAIL'));
-  el('counts').textContent = (checks.length-failed.length)+' passed · '+failed.length+' failed · '+checks.length+'/69';
+  el('counts').textContent = (checks.length-failed.length)+' passed · '+failed.length+' failed · '+checks.length+'/77';
   el('checks').replaceChildren(...(el('failed').checked ? failed : checks).map(line=>node('div',line,'check')));
 }
 el('failed').onchange = drawChecks;

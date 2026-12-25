@@ -19,6 +19,7 @@ async def record_target(request: Request, call_next):
     return response
 
 
+@app.get("/api/get-user/")
 @app.get("/users")
 @app.get("/teams/")
 @app.get("/untrusted")

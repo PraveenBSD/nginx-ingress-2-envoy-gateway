@@ -124,7 +124,7 @@ def probe(name, path, version, payload, host="lab.test", follow=True):
                             headers=headers.read_text(errors="replace"), body=body.read_text(errors="replace"))
                 # Replay one known FastAPI redirect, never an arbitrary Location.
                 if follow and host == "slash.test" and code == "307":
-                    match = re.search(r"^location: https://slash[.]test(/users|/teams/|/orders)$",
+                    match = re.search(r"^location: https://slash[.]test(/users|/teams/|/orders|/api/get-user/)$",
                                       result["headers"], re.I | re.M)
                     if match:
                         result["final"] = probe(name, match[1], version, payload, host, False)
