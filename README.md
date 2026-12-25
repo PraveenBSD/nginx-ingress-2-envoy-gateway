@@ -6,7 +6,7 @@ Run the same requests through community ingress-nginx and Envoy Gateway on a sin
 
 ## Start here · Local Jupyter workshop
 
-[Open the guided notebook](Gateway-Lab.ipynb) for a walkthrough of a store API migration. GitHub previews the instructions. Execute cells on your laptop in JupyterLab or VS Code. No hosted lab or dashboard process is required.
+[Open the workshop index](Gateway-Lab.ipynb) for a walkthrough of a store API migration. GitHub previews the instructions. Execute cells on your laptop in JupyterLab or VS Code. No hosted lab or dashboard process is required.
 
 **Install first** on Linux or a Linux environment with Docker access
 
@@ -22,9 +22,9 @@ cd nginx-ingress-2-envoy-gateway
 bash start-notebook.sh
 ```
 
-The launcher creates an isolated .venv, installs notebook dependencies and opens JupyterLab on loopback. If the browser does not open, use the local URL printed in your terminal. Choose the Python 3 kernel from this environment. Keep that terminal running. To use VS Code instead, run `bash start-notebook.sh --install-only`, open the cloned folder, select .venv/bin/python as the notebook kernel and open Gateway-Lab.ipynb.
+The launcher creates an isolated .venv, installs notebook dependencies and opens JupyterLab on loopback. If the browser does not open, use the local URL printed in your terminal. Choose the Python 3 kernel from this environment. Keep that terminal running. To use VS Code instead, run `bash start-notebook.sh --install-only`, open the cloned folder, select .venv/bin/python as the notebook kernel and open the index in Gateway-Lab.ipynb.
 
-**Inside the notebook** review the setup cells and press Shift+Enter to step through them or use Run All. The notebook starts or reuses the ingress-envoy-lab profile, installs controllers, builds the store, provisions TLS and routes, sends real requests, tries five temporary fixes, restores the baseline and runs 97 checks. Do not run another copy at the same time. Setup replaces the certificate and updates deployments in this named profile.
+**Inside each phase notebook** review the setup cells and press Shift+Enter to step through them or use Run All. The workshop starts or reuses the ingress-envoy-lab profile, installs controllers, builds the store, provisions TLS and routes, sends real requests, tries five temporary fixes, restores the baseline and runs 97 checks. Do not run another copy at the same time. Setup replaces the certificate and updates deployments in this named profile.
 
 The final cleanup commands are commented out so you can keep experimenting. Stop the lab when finished with `minikube stop -p ingress-envoy-lab`. Stop Jupyter with Ctrl+C. Rerun the launcher to resume.
 
@@ -32,16 +32,16 @@ The final cleanup commands are commented out so you can keep experimenting. Stop
 
 | Phase | Exercise |
 |---|---|
-| 01 | Prepare your laptop and start Minikube |
-| 02 | Install controllers and deploy the store |
-| 03 | Map Ingress to Gateway API |
-| 04 | Check product and cart behavior |
-| 05 | Trace redirects and URL changes |
-| 06 | Test HTTP versions, uploads and fixed responses |
-| 07 | Apply and undo five compatibility changes |
-| 08 | Verify the baseline and finish |
+| [01](01-minikube/minikube.ipynb) | Prepare your laptop and start Minikube |
+| [02](02-controllers/controllers.ipynb) | Install controllers and deploy the store |
+| [03](03-migration/migration.ipynb) | Map Ingress to Gateway API |
+| [04](04-store-api/store-api.ipynb) | Check product and cart behavior |
+| [05](05-redirects/redirects.ipynb) | Trace redirects and URL changes |
+| [06](06-protocols-and-limits/protocols-and-limits.ipynb) | Test HTTP versions, uploads and fixed responses |
+| [07](07-solutions/solutions.ipynb) | Apply and undo five compatibility changes |
+| [08](08-verification/verification.ipynb) | Verify the baseline and finish |
 
-Use the JupyterLab table of contents to navigate. Start at Phase 01 after a kernel restart. Each phase ends with a checkpoint.
+Open the numbered folders in order. Each contains one notebook with its own imports, exercises, checkpoint and navigation links. Run All executes the current phase. The notebooks share the Minikube cluster, so you can close each kernel when you finish.
 
 ## Further reading
 
