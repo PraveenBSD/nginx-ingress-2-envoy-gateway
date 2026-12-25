@@ -1,0 +1,70 @@
+# 04 · What changed on the wire?
+
+Run `./04-scenarios/test.sh` from the root after setup. [Recorded output](results.txt) covers 49 requests against the pinned versions. [compare.py](compare.py) asserts the differences below. Results reflect these manifests and can change with listener settings, versions and application behavior.
+
+## 1. Trailing slash and matching
+
+| Target | Ingress | HTTPRoute |
+|---|---|---|
+| /api and /api/ | 200, original path | 200, original path |
+| /api/a | 200 | 200 |
+| /apix or /API | 404 | 404 |
+| /exact | 200 | 200 |
+| /exact/ | 404 | 404 |
+
+Both prefix rules match complete segments. Neither adds a trailing slash. If a client requires a canonical slash, explicitly redirect the exact bare path or let the app do it. Avoid a prefix redirect that also matches its destination.
+
+## 2. HTTP versions
+
+Both HTTPS endpoints negotiated HTTP/1.1 when forced and HTTP/2 when requested via ALPN. The application received HTTP/1.1 in both cases. Curl reports the downstream version and the JSON protocol field reports the upstream version. A browser showing h2 tells you nothing about the second hop.
+
+## 3. Body limits
+
+| Known-length POST | NGINX | Envoy |
+|---|---|---|
+| /api, 1,048,576 bytes | 200 | 200 |
+| /api, 1,048,577 bytes | 413 | 200 |
+| /upload, 65,536 bytes | 200 | 200 |
+| /upload, 65,537 bytes | 413 | 413 |
+
+NGINX defaults to 1m. Envoy Gateway has no equivalent default whole-body cap on this streaming route. Passing 1 MiB plus one byte does not establish an unlimited maximum. Other filters, upstream applications and infrastructure can impose limits. Compare the limited Ingress annotation with the route-scoped BackendTrafficPolicy in phase 02. Both 64 KiB boundary checks also passed over HTTP/2. Budget memory for concurrent buffered uploads and keep streaming endpoints out of that policy.
+
+## 4. URL parsing and normalization
+
+Curl uses --path-as-is and never follows redirects. The app reports its raw target, so these results separate browser behavior from proxy behavior.
+
+| Client target | NGINX upstream target | Envoy result |
+|---|---|---|
+| /api/items?x=1&x=2&q=a+b | unchanged | unchanged |
+| /api/items?x=1#local | /api/items?x=1 | /api/items?x=1 |
+| /api/a%23b%3Fc?q=%26 | unchanged | unchanged |
+| /api/a%2Fb | /api/a%2Fb | 307, Location /api/a/b |
+| /api//items | /api//items | /api/items |
+| /api/a/../items | /api/a/../items | /api/items |
+
+The client strips the fragment before sending the request. Encode a literal hash as %23 and a literal question mark inside a path as %3F. If IDs contain encoded slashes, verify that redirects do not split a single ID into two segments. Check authorization and signed URLs against the effective target.
+
+## 5. Fixed responses and headers
+
+GET /fixed returns 503, text/plain and exactly `Maintenance window` on both HTTP versions. NGINX proxies to the app, which adds X-Lab-Origin: app. Envoy generates the response at the gateway without this header. Check the body as well as the status to distinguish maintenance from an unavailable backend.
+
+The Envoy baseline sets X-Lab-Source: envoy. The echo response shows it on /api and /exact but not /upload. This verifies that a filter stays scoped to its rule.
+
+## Inspect one request yourself
+
+From the repo root, start a forward in one terminal.
+
+```bash
+export KUBECONFIG="$PWD/.lab/config"
+svc=$(kubectl -n envoy-gateway-system get service -l gateway.envoyproxy.io/owning-gateway-name=lab -o name)
+kubectl -n envoy-gateway-system port-forward "$svc" 19443:443
+# To compare NGINX, stop this command and reuse the same local port
+# kubectl -n ingress-nginx port-forward service/ingress-nginx-controller 19443:443
+```
+
+In another terminal from the same directory, run the following. Switch to --http1.1 to compare versions.
+
+```bash
+curl -i --http2 --path-as-is --noproxy '*' --cacert .lab/cert.pem \
+  --resolve lab.test:19443:127.0.0.1 'https://lab.test:19443/api/a%2Fb'
+```

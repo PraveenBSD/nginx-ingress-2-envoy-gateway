@@ -1,0 +1,50 @@
+PASS service HTTP/1.1 /api/ping  200 HTTP/1.1 -> {'target': '/api/ping', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
+PASS nginx   HTTP/1.1 /api  200 HTTP/1.1 -> {'target': '/api', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
+PASS nginx   HTTP/1.1 /api/  200 HTTP/1.1 -> {'target': '/api/', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
+PASS nginx   HTTP/1.1 /api/a  200 HTTP/1.1 -> {'target': '/api/a', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
+PASS nginx   HTTP/1.1 /exact  200 HTTP/1.1 -> {'target': '/exact', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
+PASS nginx   HTTP/1.1 /exact/  404 HTTP/1.1
+PASS nginx   HTTP/1.1 /apix  404 HTTP/1.1
+PASS nginx   HTTP/1.1 /API  404 HTTP/1.1
+PASS nginx   HTTP/1.1 /missing  404 HTTP/1.1
+PASS nginx   HTTP/2 /api/version  200 HTTP/2 -> {'target': '/api/version', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
+PASS nginx   HTTP/1.1 /api 1048576B 200 HTTP/1.1 -> {'target': '/api', 'protocol': 'HTTP/1.1', 'bytes': 1048576, 'source': None}
+PASS nginx   HTTP/1.1 /api 1048577B 413 HTTP/1.1
+PASS nginx   HTTP/1.1 /upload 65536B 200 HTTP/1.1 -> {'target': '/upload', 'protocol': 'HTTP/1.1', 'bytes': 65536, 'source': None}
+PASS nginx   HTTP/1.1 /upload 65537B 413 HTTP/1.1
+PASS nginx   HTTP/1.1 /api/items?x=1&x=2&q=a+b  200 HTTP/1.1 -> {'target': '/api/items?x=1&x=2&q=a+b', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
+PASS nginx   HTTP/1.1 /api/items?x=1#local  200 HTTP/1.1 -> {'target': '/api/items?x=1', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
+PASS nginx   HTTP/1.1 /api/a%23b%3Fc?q=%26  200 HTTP/1.1 -> {'target': '/api/a%23b%3Fc?q=%26', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
+PASS nginx   HTTP/1.1 /api/a%2Fb  200 HTTP/1.1 -> {'target': '/api/a%2Fb', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
+PASS nginx   HTTP/1.1 /api/a/b  200 HTTP/1.1 -> {'target': '/api/a/b', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
+PASS nginx   HTTP/1.1 /api//items  200 HTTP/1.1 -> {'target': '/api//items', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
+PASS nginx   HTTP/1.1 /api/a/../items  200 HTTP/1.1 -> {'target': '/api/a/../items', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
+PASS nginx   HTTP/1.1 /fixed  503 HTTP/1.1 Maintenance window
+PASS nginx   HTTP/2 /fixed  503 HTTP/2 Maintenance window
+PASS nginx   HTTP/2 /upload 65536B 200 HTTP/2 -> {'target': '/upload', 'protocol': 'HTTP/1.1', 'bytes': 65536, 'source': None}
+PASS nginx   HTTP/2 /upload 65537B 413 HTTP/2
+PASS envoy   HTTP/1.1 /api  200 HTTP/1.1 -> {'target': '/api', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
+PASS envoy   HTTP/1.1 /api/  200 HTTP/1.1 -> {'target': '/api/', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
+PASS envoy   HTTP/1.1 /api/a  200 HTTP/1.1 -> {'target': '/api/a', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
+PASS envoy   HTTP/1.1 /exact  200 HTTP/1.1 -> {'target': '/exact', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
+PASS envoy   HTTP/1.1 /exact/  404 HTTP/1.1
+PASS envoy   HTTP/1.1 /apix  404 HTTP/1.1
+PASS envoy   HTTP/1.1 /API  404 HTTP/1.1
+PASS envoy   HTTP/1.1 /missing  404 HTTP/1.1
+PASS envoy   HTTP/2 /api/version  200 HTTP/2 -> {'target': '/api/version', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
+PASS envoy   HTTP/1.1 /api 1048576B 200 HTTP/1.1 -> {'target': '/api', 'protocol': 'HTTP/1.1', 'bytes': 1048576, 'source': 'envoy'}
+PASS envoy   HTTP/1.1 /api 1048577B 200 HTTP/1.1 -> {'target': '/api', 'protocol': 'HTTP/1.1', 'bytes': 1048577, 'source': 'envoy'}
+PASS envoy   HTTP/1.1 /upload 65536B 200 HTTP/1.1 -> {'target': '/upload', 'protocol': 'HTTP/1.1', 'bytes': 65536, 'source': None}
+PASS envoy   HTTP/1.1 /upload 65537B 413 HTTP/1.1
+PASS envoy   HTTP/1.1 /api/items?x=1&x=2&q=a+b  200 HTTP/1.1 -> {'target': '/api/items?x=1&x=2&q=a+b', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
+PASS envoy   HTTP/1.1 /api/items?x=1#local  200 HTTP/1.1 -> {'target': '/api/items?x=1', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
+PASS envoy   HTTP/1.1 /api/a%23b%3Fc?q=%26  200 HTTP/1.1 -> {'target': '/api/a%23b%3Fc?q=%26', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
+PASS envoy   HTTP/1.1 /api/a%2Fb  307 HTTP/1.1 -> /api/a/b
+PASS envoy   HTTP/1.1 /api/a/b  200 HTTP/1.1 -> {'target': '/api/a/b', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
+PASS envoy   HTTP/1.1 /api//items  200 HTTP/1.1 -> {'target': '/api/items', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
+PASS envoy   HTTP/1.1 /api/a/../items  200 HTTP/1.1 -> {'target': '/api/items', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
+PASS envoy   HTTP/1.1 /fixed  503 HTTP/1.1 Maintenance window
+PASS envoy   HTTP/2 /fixed  503 HTTP/2 Maintenance window
+PASS envoy   HTTP/2 /upload 65536B 200 HTTP/2 -> {'target': '/upload', 'protocol': 'HTTP/1.1', 'bytes': 65536, 'source': None}
+PASS envoy   HTTP/2 /upload 65537B 413 HTTP/2
+0 failures

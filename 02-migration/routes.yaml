@@ -1,0 +1,70 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: baseline
+spec:
+  parentRefs: [{name: lab}]
+  hostnames: [lab.test]
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /api}
+        - path: {type: Exact, value: /exact}
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              - {name: X-Lab-Source, value: envoy}
+      backendRefs: [{name: echo, port: 80}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: limited
+spec:
+  parentRefs: [{name: lab}]
+  hostnames: [lab.test]
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /upload}
+      backendRefs: [{name: echo, port: 80}]
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: body-limit
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: limited
+  requestBuffer:
+    limit: 64Ki
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: maintenance
+spec:
+  directResponse:
+    statusCode: 503
+    contentType: text/plain
+    body:
+      type: Inline
+      inline: Maintenance window
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fixed
+spec:
+  parentRefs: [{name: lab}]
+  hostnames: [lab.test]
+  rules:
+    - matches:
+        - path: {type: Exact, value: /fixed}
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: maintenance

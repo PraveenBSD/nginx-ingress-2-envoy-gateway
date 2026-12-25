@@ -1,0 +1,44 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: baseline
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [lab.test]
+      secretName: lab-tls
+  rules:
+    - host: lab.test
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend: &echo
+              service:
+                name: echo
+                port: {number: 80}
+          - path: /exact
+            pathType: Exact
+            backend: *echo
+          - path: /fixed
+            pathType: Exact
+            backend: *echo
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: limited
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "64k"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: lab.test
+      http:
+        paths:
+          - path: /upload
+            pathType: Prefix
+            backend:
+              service:
+                name: echo
+                port: {number: 80}
