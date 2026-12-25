@@ -32,16 +32,16 @@ The final cleanup commands are commented out so you can keep experimenting. Stop
 
 | Phase | Exercise |
 |---|---|
-| [01](notebooks/01-minikube/01-start-minikube.ipynb) | Prepare your laptop and start Minikube |
-| [02](notebooks/02-controllers/02-deploy-the-store.ipynb) | Install controllers and deploy the store |
-| [03](notebooks/03-migration/03-ingress-to-httproute.ipynb) | Map Ingress to Gateway API |
-| [04](notebooks/04-store-api/04-products-and-carts.ipynb) | Check product and cart behavior |
-| [05](notebooks/05-redirects/05-trace-redirects.ipynb) | Trace redirects and URL changes |
-| [06](notebooks/06-protocols-and-limits/06-protocols-and-limits.ipynb) | Test HTTP versions, uploads and fixed responses |
-| [07](notebooks/07-solutions/07-test-compatibility-fixes.ipynb) | Apply and undo five compatibility changes |
-| [08](notebooks/08-verification/08-verify-and-clean-up.ipynb) | Verify the baseline and finish |
+| [01](notebooks/01-start-minikube.ipynb) | Prepare your laptop and start Minikube |
+| [02](notebooks/02-install-controllers-and-deploy-store.ipynb) | Install controllers and deploy the store |
+| [03](notebooks/03-ingress-to-httproute.ipynb) | Map Ingress to Gateway API |
+| [04](notebooks/04-products-and-carts.ipynb) | Check product and cart behavior |
+| [05](notebooks/05-trailing-slashes-and-redirects.ipynb) | Trace redirects and URL changes |
+| [06](notebooks/06-http-versions-uploads-and-fixed-responses.ipynb) | Test HTTP versions, uploads and fixed responses |
+| [07](notebooks/07-test-compatibility-fixes.ipynb) | Apply and undo five compatibility changes |
+| [08](notebooks/08-verify-and-clean-up.ipynb) | Verify the baseline and finish |
 
-Open the numbered folders under `notebooks/` in order. Each contains one notebook with its own imports, exercises, checkpoint and navigation links. Run All executes the current phase. The notebooks share the Minikube cluster, so you can close each kernel when you finish.
+Start with `00-start-here.ipynb` in `notebooks/`, then open files 01 through 08 in order. Each phase has its own exercises, checkpoint and navigation links. Run All executes the current phase. The notebooks share the Minikube cluster, so you can close each kernel when you finish.
 
 ## Further reading
 
