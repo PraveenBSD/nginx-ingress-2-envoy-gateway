@@ -10,7 +10,7 @@ from pathlib import Path
 
 from IPython.display import HTML, display
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 PROFILE = "ingress-envoy-lab"
 LAB = ROOT / ".lab"
 

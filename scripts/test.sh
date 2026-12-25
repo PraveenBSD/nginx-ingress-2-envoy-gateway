@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "$(dirname "$0")/../common.sh"
+source "$(dirname "$0")/common.sh"
 k -n envoy-gateway-system wait --for=condition=Ready pod \
   -l gateway.envoyproxy.io/owning-gateway-name=lab --timeout=4m
 proxy=$(k -n envoy-gateway-system get services \
@@ -24,4 +24,4 @@ forward() {
 forward default echo 18080:80
 forward ingress-nginx ingress-nginx-controller 18443:443
 forward envoy-gateway-system "$proxy" 19443:443
-python3 04-scenarios/compare.py | tee .lab/results.txt
+python3 scripts/compare.py | tee .lab/results.txt

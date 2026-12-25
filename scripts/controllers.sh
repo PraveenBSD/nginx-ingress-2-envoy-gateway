@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "$(dirname "$0")/../common.sh"
+source "$(dirname "$0")/common.sh"
 helm upgrade --install nginx ingress-nginx --repo https://kubernetes.github.io/ingress-nginx \
   --version 4.12.6 -n ingress-nginx --create-namespace --kube-context "$PROFILE" \
   --set controller.service.type=ClusterIP --set controller.admissionWebhooks.enabled=false \

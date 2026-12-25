@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-source "$(dirname "$0")/../common.sh"
-k apply -f 02-migration/ingress.yaml
-k apply -f 02-migration/gateway.yaml
-k apply -f 02-migration/routes.yaml
-k apply -f 02-migration/slashes.yaml
+source "$(dirname "$0")/common.sh"
+k apply -f manifests/ingress.yaml
+k apply -f manifests/gateway.yaml
+k apply -f manifests/routes.yaml
+k apply -f manifests/slashes.yaml
 k wait --for=condition=Programmed gateway/lab --timeout=5m
 for route in baseline limited fixed python; do
   for condition in Accepted ResolvedRefs; do

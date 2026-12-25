@@ -1,6 +1,6 @@
-# 04 · What changed on the wire?
+# What changed on the wire?
 
-Run `./04-scenarios/test.sh` from the root after setup. [Recorded output](results.txt) covers 97 requests against the pinned versions. [compare.py](compare.py) asserts the differences below. Results reflect these manifests and can change with listener settings, versions and application behavior.
+Run `./scripts/test.sh` from the root after setup. [Recorded output](results.txt) covers 97 requests against the pinned versions. [compare.py](../scripts/compare.py) asserts the differences below. Results reflect these manifests and can change with listener settings, versions and application behavior.
 
 ## 1. Trailing slash and matching
 
@@ -71,7 +71,7 @@ curl -i --http2 --path-as-is --noproxy '*' --cacert .lab/cert.pem \
 
 ## 6. FastAPI redirects and rewrites
 
-Select **Rewrites → Legacy customer URL** on the dashboard. The hostname localhost keeps regex matching separate from echo.localhost. The service image builds in Minikube from [the Python demo](../01-environment/python/app.py). The [routing rules](../02-migration/slashes.yaml) make the following differences reproducible.
+Select **Rewrites → Legacy customer URL** on the dashboard. The hostname localhost keeps regex matching separate from echo.localhost. The service image builds in Minikube from [the Python demo](../services/store/app.py). The [routing rules](../manifests/slashes.yaml) make the following differences reproducible.
 
 | Request | NGINX → FastAPI | Envoy → FastAPI |
 |---|---|---|
@@ -130,10 +130,10 @@ Apply solution creates one labeled Kubernetes resource, waits for an actual data
 
 | Scenario | Resource and scope | Expected change |
 |---|---|---|
-| Regex vs prefix | [Exact HTTPRoute](solutions/rewrite.yaml) for /legacy/customers/ | 307 → 200 |
-| Encoded product link or slash | [ClientTrafficPolicy](solutions/encoded.yaml) on the entire Gateway | Preserve encoded separators, 307 → 200 |
-| Double slash | [ClientTrafficPolicy](solutions/double.yaml) on the entire Gateway | Preserve repeated slashes. Get user changes from 200 to 404 |
-| HTTP/1.0 | [ClientTrafficPolicy](solutions/legacy.yaml) on the entire Gateway | Accept legacy HTTP with Host, 426 → 200 |
-| Default 1 MiB upload | [BackendTrafficPolicy](solutions/limit.yaml) on the baseline HTTPRoute | Reject the oversized request, 200 → 413 |
+| Regex vs prefix | [Exact HTTPRoute](../manifests/solutions/rewrite.yaml) for /legacy/customers/ | 307 → 200 |
+| Encoded product link or slash | [ClientTrafficPolicy](../manifests/solutions/encoded.yaml) on the entire Gateway | Preserve encoded separators, 307 → 200 |
+| Double slash | [ClientTrafficPolicy](../manifests/solutions/double.yaml) on the entire Gateway | Preserve repeated slashes. Get user changes from 200 to 404 |
+| HTTP/1.0 | [ClientTrafficPolicy](../manifests/solutions/legacy.yaml) on the entire Gateway | Accept legacy HTTP with Host, 426 → 200 |
+| Default 1 MiB upload | [BackendTrafficPolicy](../manifests/solutions/limit.yaml) on the baseline HTTPRoute | Reject the oversized request, 200 → 413 |
 
-These are lab compatibility experiments. Assess path authorization, legacy protocol exposure and buffering memory before any production change. Application-generated errors such as insufficient stock should remain visible. If the dashboard is unavailable, use the lab kubeconfig and delete only the active manifest, for example `kubectl --kubeconfig .lab/config -n default delete -f 04-scenarios/solutions/encoded.yaml`.
+These are lab compatibility experiments. Assess path authorization, legacy protocol exposure and buffering memory before any production change. Application-generated errors such as insufficient stock should remain visible. If the dashboard is unavailable, use the lab kubeconfig and delete only the active manifest, for example `kubectl --kubeconfig .lab/config -n default delete -f manifests/solutions/encoded.yaml`.

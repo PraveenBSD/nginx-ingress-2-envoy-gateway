@@ -1,4 +1,4 @@
-# 03 · Translate intent before syntax
+# Translate intent before syntax
 
 These keys use the nginx.ingress.kubernetes.io/ prefix. Start with the live Ingress and controller ConfigMap. Check the scope of every setting when several paths share a hostname.
 

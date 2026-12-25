@@ -21,9 +21,9 @@ os.chdir(ROOT)
 os.environ.update(KUBECONFIG=str(ROOT / ".lab/config"), PYTHONUNBUFFERED="1")
 PORT = 8787
 K = ["kubectl", "--context", "ingress-envoy-lab"]
-ACTIONS = {"setup": "run.sh", "test": "04-scenarios/test.sh",
-           "start": "01-environment/start.sh", "controllers": "01-environment/controllers.sh",
-           "backend": "01-environment/backend.sh", "routes": "02-migration/apply.sh"}
+ACTIONS = {"setup": "scripts/run.sh", "test": "scripts/test.sh",
+           "start": "scripts/start.sh", "controllers": "scripts/controllers.sh",
+           "backend": "scripts/backend.sh", "routes": "scripts/apply.sh"}
 busy = threading.Lock()
 job = {"state": "idle", "log": "", "action": ""}
 cluster = {"items": {}, "error": "Checking cluster…"}
@@ -55,7 +55,7 @@ SOLUTIONS = {
     "legacy": ("localhost", "/api/products/mug", "1.0", None, "426", "200"),
     "limit": ("echo.localhost", "/api/products/mug/image", "1.1", 1048577, "200", "413"),
 }
-FIX_DIR = ROOT / "04-scenarios/solutions"
+FIX_DIR = ROOT / "manifests/solutions"
 
 
 def active_fix():
@@ -299,7 +299,7 @@ class Handler(BaseHTTPRequestHandler):
                 results[1]["solutions"] = {k: (FIX_DIR / (k + ".yaml")).read_text() for k in SOLUTIONS}
                 if active:
                     results[1]["manifests"].insert(0, {"name": "Active solution / " + active,
-                        "file": f"04-scenarios/solutions/{active}.yaml",
+                        "file": f"manifests/solutions/{active}.yaml",
                         "yaml": results[1]["solutions"][active]})
             except (OSError, RuntimeError, sp.TimeoutExpired) as exc:
                 self.log_error("Cannot read lab examples: %s", exc)

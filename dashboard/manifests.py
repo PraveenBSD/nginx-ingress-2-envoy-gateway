@@ -4,9 +4,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
-    "02-migration/ingress.yaml", "02-migration/routes.yaml",
-    "02-migration/gateway.yaml", "02-migration/slashes.yaml",
-    "01-environment/service.yaml", "01-environment/python.yaml",
+    "manifests/ingress.yaml", "manifests/routes.yaml",
+    "manifests/gateway.yaml", "manifests/slashes.yaml",
+    "manifests/service.yaml", "manifests/python.yaml",
 )
 KINDS = {"Service", "Ingress", "Gateway", "GatewayClass", "EnvoyProxy",
          "HTTPRoute", "BackendTrafficPolicy", "HTTPRouteFilter"}

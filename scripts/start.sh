@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "$(dirname "$0")/../common.sh"
+source "$(dirname "$0")/common.sh"
 if minikube status -p "$PROFILE" >/dev/null 2>&1 && k get nodes >/dev/null 2>&1; then
   echo "Reusing running $PROFILE"
   exit 0

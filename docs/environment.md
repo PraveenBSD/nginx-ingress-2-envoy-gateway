@@ -1,11 +1,11 @@
-# 01 · Build the baseline
+# Build the baseline
 
-Run these commands from the repository root, in order, or use the top-level runner for all phases.
+Run these commands from the repository root, in order, or use `scripts/run.sh` for all phases.
 
 ```bash
-./01-environment/start.sh
-./01-environment/controllers.sh
-./01-environment/backend.sh
+./scripts/start.sh
+./scripts/controllers.sh
+./scripts/backend.sh
 export KUBECONFIG="$PWD/.lab/config"
 kubectl get endpoints echo
 kubectl port-forward service/echo 18080:80
