@@ -1,0 +1,60 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: policy-store
+data:
+  echo.py: |
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import socket
+    import time
+
+    class Store(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/api/delivery/estimate":
+                time.sleep(2)
+            body = (socket.gethostname() + "\n").encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Stock", "available")
+            self.end_headers()
+            self.wfile.write(body)
+
+    ThreadingHTTPServer(("0.0.0.0", 8080), Store).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: policy-store
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: policy-store}
+  template:
+    metadata:
+      labels: {app: policy-store}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: policy-store
+          image: python:3.12-alpine
+          command: ["python", "-B", "/app/echo.py"]
+          securityContext:
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          readinessProbe:
+            tcpSocket: {port: 8080}
+          volumeMounts:
+            - {name: code, mountPath: /app}
+      volumes:
+        - name: code
+          configMap: {name: policy-store}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: policy-store
+spec:
+  selector: {app: policy-store}
+  ports:
+    - {port: 80, targetPort: 8080}

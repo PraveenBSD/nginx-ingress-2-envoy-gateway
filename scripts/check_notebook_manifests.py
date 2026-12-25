@@ -11,7 +11,7 @@ def documents(text):
 
 
 def check(phase, files):
-    path, = (ROOT / "notebooks").glob(f"{phase}-*.ipynb")
+    path, = (ROOT / "notebooks").glob(f"0*-*/{phase}-*.ipynb")
     expected = Counter()
     for file in files:
         expected.update(documents(file.read_text()))
@@ -31,4 +31,5 @@ def check(phase, files):
 if __name__ == "__main__":
     manifests = ROOT / "manifests"
     check("03", [manifests / f"{name}.yaml" for name in ("ingress", "gateway", "routes", "slashes")])
-    check("07", (manifests / "solutions").glob("*.yaml"))
+    check("07", (manifests / "annotations").glob("*.yaml"))
+    check("08", (manifests / "solutions").glob("*.yaml"))

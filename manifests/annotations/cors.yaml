@@ -1,0 +1,54 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shop-cors
+  annotations:
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+    nginx.ingress.kubernetes.io/cors-allow-origin: "https://shop.example.org"
+    nginx.ingress.kubernetes.io/cors-allow-methods: "GET, OPTIONS"
+    nginx.ingress.kubernetes.io/cors-allow-headers: "X-Store"
+    nginx.ingress.kubernetes.io/cors-expose-headers: "X-Stock"
+    nginx.ingress.kubernetes.io/cors-max-age: "600"
+    nginx.ingress.kubernetes.io/cors-allow-credentials: "true"
+spec:
+  ingressClassName: nginx
+  tls: [{hosts: [echo.localhost], secretName: lab-tls}]
+  rules:
+    - host: echo.localhost
+      http:
+        paths:
+          - path: /api/inventory
+            pathType: Exact
+            backend:
+              service:
+                name: policy-store
+                port: {number: 80}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: shop-cors
+spec:
+  parentRefs: [{name: lab}]
+  hostnames: [echo.localhost]
+  rules:
+    - matches:
+        - path: {type: Exact, value: /api/inventory}
+      backendRefs: [{name: policy-store, port: 80}]
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: shop-cors
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: shop-cors
+  cors:
+    allowOrigins: ["https://shop.example.org"]
+    allowMethods: [GET, OPTIONS]
+    allowHeaders: [X-Store]
+    exposeHeaders: [X-Stock]
+    allowCredentials: true
+    maxAge: 600s

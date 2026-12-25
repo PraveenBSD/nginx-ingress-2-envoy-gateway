@@ -26,28 +26,31 @@ The launcher creates an isolated .venv, installs notebook dependencies and opens
 
 **Inside each phase notebook** review the setup cells and press Shift+Enter to step through them or use Run All. The workshop starts or reuses the ingress-envoy-lab profile, installs controllers, builds the store, provisions TLS and routes, sends real requests, tries five temporary fixes, restores the baseline and runs 97 checks. Do not run another copy at the same time. Setup replaces the certificate and updates deployments in this named profile.
 
+Phase 07 adds four live policy experiments outside the 97 baseline checks. See the [129-name annotation guide](docs/annotations.md) for migration options and gaps. Run the cleanup cell in Phase 07 to remove its temporary store.
+
 The final cleanup commands are commented out so you can keep experimenting. Stop the lab when finished with `minikube stop -p ingress-envoy-lab`. Stop Jupyter with Ctrl+C. Rerun the launcher to resume.
 
 ## Notebook exercises
 
 | Phase | Exercise |
 |---|---|
-| [01](notebooks/01-start-minikube.ipynb) | Prepare your laptop and start Minikube |
-| [02](notebooks/02-install-controllers-and-deploy-store.ipynb) | Install controllers and deploy the store |
-| [03](notebooks/03-ingress-to-httproute.ipynb) | Map Ingress to Gateway API |
-| [04](notebooks/04-products-and-carts.ipynb) | Check product and cart behavior |
-| [05](notebooks/05-trailing-slashes-and-redirects.ipynb) | Trace redirects and URL changes |
-| [06](notebooks/06-http-versions-uploads-and-fixed-responses.ipynb) | Test HTTP versions, uploads and fixed responses |
-| [07](notebooks/07-test-compatibility-fixes.ipynb) | Apply and undo five compatibility changes |
-| [08](notebooks/08-verify-and-clean-up.ipynb) | Verify the baseline and finish |
+| [01](notebooks/01-build-the-lab/01-start-minikube.ipynb) | Prepare your laptop and start Minikube |
+| [02](notebooks/01-build-the-lab/02-install-controllers-and-deploy-store.ipynb) | Install controllers and deploy the store |
+| [03](notebooks/01-build-the-lab/03-ingress-to-httproute.ipynb) | Map Ingress to Gateway API |
+| [04](notebooks/02-compare-requests/04-products-and-carts.ipynb) | Check product and cart behavior |
+| [05](notebooks/02-compare-requests/05-trailing-slashes-and-redirects.ipynb) | Trace redirects and URL changes |
+| [06](notebooks/02-compare-requests/06-http-versions-uploads-and-fixed-responses.ipynb) | Test HTTP versions, uploads and fixed responses |
+| [07](notebooks/03-policies-and-fixes/07-ingress-annotations-to-envoy-policies.ipynb) | Compare CORS, rate limits, cookie affinity and timeouts |
+| [08](notebooks/03-policies-and-fixes/08-test-compatibility-fixes.ipynb) | Apply and undo five compatibility changes |
+| [09](notebooks/03-policies-and-fixes/09-verify-and-clean-up.ipynb) | Verify the baseline and finish |
 
-Start with `00-start-here.ipynb` in `notebooks/`, then open files 01 through 08 in order. Each phase has its own exercises, checkpoint and navigation links. Run All executes the current phase. The notebooks share the Minikube cluster, so you can close each kernel when you finish.
+Start with `00-start-here.ipynb` in `notebooks/`, then follow the links through three folders. Build the lab (01–03), compare requests (04–06), and test policies and fixes before cleanup (07–09). Each phase has its own exercises, checkpoint and navigation links. Run All executes the current phase. The notebooks share the Minikube cluster, so you can close each kernel when you finish.
 
 ## Try a change by hand
 
 In Phase 03, read the YAML inside each `kubectl apply` cell before running it. Phases 04 through 06 pair editable curl requests with the comparison tables. The curl cells open temporary port forwards and close them when the cell finishes.
 
-In Phase 07, run one cell at a time. Compare the original responses, apply a manifest, retest Envoy, then run the delete and retry cells before starting another fix. If interrupted, use the matching rollback cell or Exercise 8.2. Editing a notebook cell changes what you apply to the cluster. The files in `manifests/` stay unchanged.
+In Phase 08, run one cell at a time. Compare the original responses, apply a manifest, retest Envoy, then run the delete and retry cells before starting another fix. If interrupted, use the matching rollback cell or Exercise 9.2. Editing a notebook cell changes what you apply to the cluster. The files in `manifests/` stay unchanged.
 
 To check the notebook YAML against the CLI examples, run `python3 scripts/check_notebook_manifests.py` from the repository root.
 
