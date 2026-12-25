@@ -46,11 +46,11 @@ def kubectl(*args):
 
 # Only these fixed, repository-owned manifests can be created and removed.
 SOLUTIONS = {
-    "rewrite": ("slash.test", "/rewrite/users/", "1.1", None, "307", "200"),
-    "encoded": ("lab.test", "/api/a%2Fb", "1.1", None, "307", "200"),
-    "double": ("slash.test", "/api/get-user//", "1.1", None, "200", "404"),
-    "legacy": ("lab.test", "/api/", "1.0", None, "426", "200"),
-    "limit": ("lab.test", "/api", "1.1", 1048577, "200", "413"),
+    "rewrite": ("localhost", "/legacy/customers/", "1.1", None, "307", "200"),
+    "encoded": ("localhost", "/api/products%2Fmug", "1.1", None, "307", "200"),
+    "double": ("localhost", "/api/get-user//", "1.1", None, "200", "404"),
+    "legacy": ("localhost", "/api/products/mug", "1.0", None, "426", "200"),
+    "limit": ("echo.localhost", "/api/products/mug/image", "1.1", 1048577, "200", "413"),
 }
 FIX_DIR = ROOT / "04-scenarios/solutions"
 
@@ -138,7 +138,7 @@ def run(action):
         busy.release()
 
 
-def probe(name, path, version, payload, host="lab.test", follow=True, is_json=False):
+def probe(name, path, version, payload, host="echo.localhost", follow=True, is_json=False):
     """Allocate a random localhost port for this request and always tear it down."""
     try:
         ns, service = "ingress-nginx", "service/ingress-nginx-controller"
@@ -178,8 +178,8 @@ def probe(name, path, version, payload, host="lab.test", follow=True, is_json=Fa
                 result = dict(code=code, protocol=protocol, ms=round(float(duration)*1000, 1),
                             headers=headers.read_text(errors="replace"), body=body.read_text(errors="replace"))
                 # Replay one known FastAPI redirect, never an arbitrary Location.
-                if follow and host == "slash.test" and code == "307":
-                    match = re.search(r"^location: https://slash[.]test(/users|/teams/|/orders|/api/get-user/|/api/products/|/api/checkout)$",
+                if follow and host == "localhost" and code == "307":
+                    match = re.search(r"^location: https://localhost(/customers|/api/categories/|/orders|/api/get-user/|/api/products/|/api/checkout)$",
                                       result["headers"], re.I | re.M)
                     if match:
                         result["final"] = probe(name, match[1], version, payload, host, False, is_json)
@@ -262,9 +262,11 @@ class Handler(BaseHTTPRequestHandler):
             if (not re.fullmatch(r"/[!-~]{0,2047}", path) or version not in ("1.0", "1.1", "2")
                     or method not in ("GET", "POST")):
                 raise ValueError()
-            host = data.get("host", "lab.test")
-            if host not in ("lab.test", "slash.test"):
-                raise ValueError()
+            # Route by the request path. The caller never supplies a destination.
+            resource = re.split(r"[?#]", path, maxsplit=1)[0]
+            diagnostic = ("/api/reviews/photo", "/api/products/mug/image", "/api/store/maintenance",
+                          "/shipping/rates", "/api/orders/../products", "/api//products")
+            host = "echo.localhost" if resource.startswith(diagnostic) else "localhost"
             is_json = data.get("json") is True
             payload = None
             if method == "POST":

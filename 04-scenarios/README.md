@@ -9,8 +9,8 @@ Run `./04-scenarios/test.sh` from the root after setup. [Recorded output](result
 | /api and /api/ | 200, original path | 200, original path |
 | /api/a | 200 | 200 |
 | /apix or /API | 404 | 404 |
-| /exact | 200 | 200 |
-| /exact/ | 404 | 404 |
+| /shipping/rates | 200 | 200 |
+| /shipping/rates/ | 404 | 404 |
 
 Both prefix rules match complete segments. Neither adds a trailing slash. If a client requires a canonical slash, explicitly redirect the exact bare path or let the app do it. Avoid a prefix redirect that also matches its destination.
 
@@ -24,8 +24,8 @@ Both HTTPS endpoints negotiated HTTP/1.1 when forced and HTTP/2 when requested v
 |---|---|---|
 | /api, 1,048,576 bytes | 200 | 200 |
 | /api, 1,048,577 bytes | 413 | 200 |
-| /upload, 65,536 bytes | 200 | 200 |
-| /upload, 65,537 bytes | 413 | 413 |
+| /api/reviews/photo, 65,536 bytes | 200 | 200 |
+| /api/reviews/photo, 65,537 bytes | 413 | 413 |
 
 NGINX defaults to 1m. Envoy Gateway has no equivalent default whole-body cap on this streaming route. Passing 1 MiB plus one byte does not establish an unlimited maximum. Other filters, upstream applications and infrastructure can impose limits. Compare the limited Ingress annotation with the route-scoped BackendTrafficPolicy in phase 02. Both 64 KiB boundary checks also passed over HTTP/2. Budget memory for concurrent buffered uploads and keep streaming endpoints out of that policy.
 
@@ -46,9 +46,9 @@ The client strips the fragment before sending the request. Encode a literal hash
 
 ## 5. Fixed responses and headers
 
-GET /fixed returns 503, text/plain and exactly `Maintenance window` on both HTTP versions. NGINX proxies to the app, which adds X-Lab-Origin: app. Envoy generates the response at the gateway without this header. Check the body as well as the status to distinguish maintenance from an unavailable backend.
+GET /api/store/maintenance returns 503, text/plain and exactly `Checkout is temporarily unavailable` on both HTTP versions. NGINX proxies to the app, which adds X-Lab-Origin: app. Envoy generates the response at the gateway without this header. Check the body as well as the status to distinguish maintenance from an unavailable backend.
 
-The Envoy baseline sets X-Lab-Source: envoy. The echo response shows it on /api and /exact but not /upload. This verifies that a filter stays scoped to its rule.
+The Envoy baseline sets X-Lab-Source: envoy. The echo response shows it on /api and /shipping/rates but not /api/reviews/photo. This verifies that a filter stays scoped to its rule.
 
 ## Inspect one request yourself
 
@@ -66,24 +66,24 @@ In another terminal from the same directory, run the following. Switch to --http
 
 ```bash
 curl -i --http2 --path-as-is --noproxy '*' --cacert .lab/cert.pem \
-  --resolve lab.test:19443:127.0.0.1 'https://lab.test:19443/api/a%2Fb'
+  --resolve echo.localhost:19443:127.0.0.1 'https://echo.localhost:19443/api/a%2Fb'
 ```
 
 ## 6. FastAPI redirects and rewrites
 
-Select **Regex vs prefix rewrite** on the dashboard. The hostname slash.test keeps regex matching separate from lab.test. The service image builds in Minikube from [the Python demo](../01-environment/python/app.py). The [routing rules](../02-migration/slashes.yaml) make the following differences reproducible.
+Select **Rewrites → Legacy customer URL** on the dashboard. The hostname localhost keeps regex matching separate from echo.localhost. The service image builds in Minikube from [the Python demo](../01-environment/python/app.py). The [routing rules](../02-migration/slashes.yaml) make the following differences reproducible.
 
 | Request | NGINX → FastAPI | Envoy → FastAPI |
 |---|---|---|
-| /rewrite/users/ | /users → 200 | /users/ → 307 |
-| /prefix/users/ | /users/ → 307 | /users/ → 307 |
-| /users/ | 307 to /users | 307 to /users |
-| /teams | 307 to /teams/ | 307 to /teams/ |
-| /strict/users/ | 404 | 404 |
+| /legacy/customers/ | /customers → 200 | /customers/ → 307 |
+| /v1/customers/ | /customers/ → 307 | /customers/ → 307 |
+| /customers/ | 307 to /customers | 307 to /customers |
+| /api/categories | 307 to /api/categories/ | 307 to /api/categories/ |
+| /strict/customers/ | 404 | 404 |
 | POST /orders/ | 307 to /orders | 307 to /orders |
-| /untrusted/ | 307 to HTTP | 307 to HTTP |
+| /api/returns/ | 307 to HTTP | 307 to HTTP |
 
-The first row deliberately compares **different rules**. NGINX captures just the path segment while Envoy replaces only the prefix. The second row controls for this difference. Both preserve the final slash and FastAPI supplies the redirect. For a known endpoint, an exact match and ReplaceFullPath to /users can avoid that extra hop.
+The first row deliberately compares **different rules**. NGINX captures just the path segment while Envoy replaces only the prefix. The second row controls for this difference. Both preserve the final slash and FastAPI supplies the redirect. For a known endpoint, an exact match and ReplaceFullPath to /customers can avoid that extra hop.
 
 The app reports its incoming path, forwarded protocol and effective scheme in X-Lab response headers. The untrusted example deliberately ignores forwarded HTTPS in middleware. Production applications should only accept proxy headers from trusted proxies. The dashboard replays at most one HTTPS redirect to a known demo endpoint. Open Final for the replay body. It never follows the HTTP downgrade.
 
@@ -93,7 +93,7 @@ With HTTP/1.0 plus a Host header, NGINX accepted /api/ and Envoy returned 426. T
 
 ## 8. Get user without a rewrite
 
-Use slash.test with the FastAPI endpoint registered at /api/get-user/. Neither proxy has a rewrite rule for this path. The Python middleware echoes the raw path in X-Lab-Path even on an application redirect.
+Use localhost with the FastAPI endpoint registered at /api/get-user/. Neither proxy has a rewrite rule for this path. The Python middleware echoes the raw path in X-Lab-Path even on an application redirect.
 
 | Suffix after get-user | Python directly | NGINX | Envoy |
 |---|---|---|---|
@@ -106,7 +106,7 @@ The missing-slash response contains the Python header and an absolute HTTPS Loca
 
 ## 9. Store API
 
-The slash.test host serves a stateless FastAPI shop. These routes use the existing Python catch-all without path rewrites.
+FastAPI serves stateless store endpoints. These routes use the existing Python catch-all without path rewrites.
 
 | Request | What the customer sees |
 |---|---|
@@ -130,7 +130,7 @@ Apply solution creates one labeled Kubernetes resource, waits for an actual data
 
 | Scenario | Resource and scope | Expected change |
 |---|---|---|
-| Regex vs prefix | [Exact HTTPRoute](solutions/rewrite.yaml) for /rewrite/users/ | 307 → 200 |
+| Regex vs prefix | [Exact HTTPRoute](solutions/rewrite.yaml) for /legacy/customers/ | 307 → 200 |
 | Encoded product link or slash | [ClientTrafficPolicy](solutions/encoded.yaml) on the entire Gateway | Preserve encoded separators, 307 → 200 |
 | Double slash | [ClientTrafficPolicy](solutions/double.yaml) on the entire Gateway | Preserve repeated slashes. Get user changes from 200 to 404 |
 | HTTP/1.0 | [ClientTrafficPolicy](solutions/legacy.yaml) on the entire Gateway | Accept legacy HTTP with Host, 426 → 200 |

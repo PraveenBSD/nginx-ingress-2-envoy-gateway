@@ -4,11 +4,11 @@ metadata:
   name: baseline
 spec:
   parentRefs: [{name: lab}]
-  hostnames: [lab.test]
+  hostnames: [echo.localhost]
   rules:
     - matches:
         - path: {type: PathPrefix, value: /api}
-        - path: {type: Exact, value: /exact}
+        - path: {type: Exact, value: /shipping/rates}
       filters:
         - type: RequestHeaderModifier
           requestHeaderModifier:
@@ -22,10 +22,10 @@ metadata:
   name: limited
 spec:
   parentRefs: [{name: lab}]
-  hostnames: [lab.test]
+  hostnames: [echo.localhost]
   rules:
     - matches:
-        - path: {type: PathPrefix, value: /upload}
+        - path: {type: PathPrefix, value: /api/reviews/photo}
       backendRefs: [{name: echo, port: 80}]
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
@@ -50,7 +50,7 @@ spec:
     contentType: text/plain
     body:
       type: Inline
-      inline: Maintenance window
+      inline: Checkout is temporarily unavailable
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -58,10 +58,10 @@ metadata:
   name: fixed
 spec:
   parentRefs: [{name: lab}]
-  hostnames: [lab.test]
+  hostnames: [echo.localhost]
   rules:
     - matches:
-        - path: {type: Exact, value: /fixed}
+        - path: {type: Exact, value: /api/store/maintenance}
       filters:
         - type: ExtensionRef
           extensionRef:

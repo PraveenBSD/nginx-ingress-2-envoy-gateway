@@ -8,7 +8,7 @@ PORTS = {"service": 18080, "nginx": 18443, "envoy": 19443}
 failures = []
 
 
-def request(name, path, version="1.1", size=None, host="lab.test", basket=None):
+def request(name, path, version="1.1", size=None, host="echo.localhost", basket=None):
     port = PORTS[name]
     scheme = "http" if name == "service" else "https"
     args = [
@@ -28,7 +28,7 @@ def request(name, path, version="1.1", size=None, host="lab.test", basket=None):
         body = stream.read()
     with open(".lab/headers") as stream:
         headers = stream.read()
-    return int(status), protocol, body, headers if host == "slash.test" else headers.lower()
+    return int(status), protocol, body, headers if host == "localhost" else headers.lower()
 
 
 def check(name, path, status=200, *, target=None, version="1.1", size=None):
@@ -42,19 +42,19 @@ def check(name, path, status=200, *, target=None, version="1.1", size=None):
             data = json.loads(body)
             detail += f" -> {data}"
             expected = dict(target=target or path, protocol="HTTP/1.1", bytes=size or 0,
-                            source="envoy" if name == "envoy" and (path.startswith("/api") or path == "/exact") else None)
+                            source="envoy" if name == "envoy" and (path.startswith("/api") or path == "/shipping/rates") and not path.startswith("/api/reviews/photo") else None)
             if data != expected:
                 raise ValueError(f"expected {expected}, got {data}")
         if code == 307:
             if "location: /api/a/b" not in headers.splitlines():
                 raise ValueError(f"unexpected redirect: {headers}")
             detail += " -> /api/a/b"
-        if path == "/fixed":
-            if body != b"Maintenance window" or "content-type: text/plain" not in headers:
+        if path == "/api/store/maintenance":
+            if body != b"Checkout is temporarily unavailable" or "content-type: text/plain" not in headers:
                 raise ValueError(f"unexpected fixed response: {body[:100]!r}")
             if ("x-lab-origin: app" in headers) != (name == "nginx"):
                 raise ValueError("unexpected response origin")
-            detail += " Maintenance window"
+            detail += " Checkout is temporarily unavailable"
         print("PASS", case, detail)
     except (ValueError, subprocess.CalledProcessError) as error:
         failures.append(case)
@@ -72,15 +72,15 @@ for proxy in ("nginx", "envoy"):
             pass
         time.sleep(1)
 
-    for path in ["/api", "/api/", "/api/a", "/exact"]:
+    for path in ["/api", "/api/", "/api/a", "/shipping/rates"]:
         check(proxy, path)
-    for path in ["/exact/", "/apix", "/API", "/missing"]:
+    for path in ["/shipping/rates/", "/apix", "/API", "/missing"]:
         check(proxy, path, 404)
     check(proxy, "/api/version", version="2")
     check(proxy, "/api", size=1048576)
     check(proxy, "/api", 413 if proxy == "nginx" else 200, size=1048577)
-    check(proxy, "/upload", size=65536)
-    check(proxy, "/upload", 413, size=65537)
+    check(proxy, "/api/reviews/photo", size=65536)
+    check(proxy, "/api/reviews/photo", 413, size=65537)
     check(proxy, "/api/items?x=1&x=2&q=a+b")
     check(proxy, "/api/items?x=1#local", target="/api/items?x=1")
     check(proxy, "/api/a%23b%3Fc?q=%26")
@@ -89,17 +89,17 @@ for proxy in ("nginx", "envoy"):
     normalized = "/api/items" if proxy == "envoy" else None
     check(proxy, "/api//items", target=normalized)
     check(proxy, "/api/a/../items", target=normalized)
-    check(proxy, "/fixed", 503)
-    check(proxy, "/fixed", 503, version="2")
-    check(proxy, "/upload", size=65536, version="2")
-    check(proxy, "/upload", 413, size=65537, version="2")
+    check(proxy, "/api/store/maintenance", 503)
+    check(proxy, "/api/store/maintenance", 503, version="2")
+    check(proxy, "/api/reviews/photo", size=65536, version="2")
+    check(proxy, "/api/reviews/photo", 413, size=65537, version="2")
 
 def python_check(proxy, path, target, status, location=None, size=None):
     case = f"{proxy:7} FastAPI {path}"
     try:
-        code, _, body, headers = request(proxy, path, size=size, host="slash.test")
+        code, _, body, headers = request(proxy, path, size=size, host="localhost")
         fields = {key.lower(): value for key, sep, value in (line.partition(": ") for line in headers.splitlines()) if sep}
-        scheme = "http" if path == "/untrusted/" else "https"
+        scheme = "http" if path == "/api/returns/" else "https"
         expected = (status, target, location, "https" if target else None, scheme if target else None)
         actual = (code, fields.get("x-lab-path"), fields.get("location"),
                   fields.get("x-lab-proto"), fields.get("x-lab-scheme"))
@@ -116,13 +116,13 @@ def python_check(proxy, path, target, status, location=None, size=None):
 
 
 for proxy in ("nginx", "envoy"):
-    base = "https://slash.test"
+    base = "https://localhost"
     if proxy == "nginx":
-        python_check(proxy, "/rewrite/users/", "/users", 200)
+        python_check(proxy, "/legacy/customers/", "/customers", 200)
     else:
-        python_check(proxy, "/rewrite/users/", "/users/", 307, base + "/users")
-    python_check(proxy, "/prefix/users/", "/users/", 307, base + "/users")
-    python_check(proxy, "/users/", "/users/", 307, base + "/users")
+        python_check(proxy, "/legacy/customers/", "/customers/", 307, base + "/customers")
+    python_check(proxy, "/v1/customers/", "/customers/", 307, base + "/customers")
+    python_check(proxy, "/customers/", "/customers/", 307, base + "/customers")
     python_check(proxy, "/api/get-user/", "/api/get-user/", 200)
     python_check(proxy, "/api/get-user", "/api/get-user", 307, base + "/api/get-user/")
     if proxy == "nginx":
@@ -131,12 +131,12 @@ for proxy in ("nginx", "envoy"):
     else:
         python_check(proxy, "/api/get-user//", "/api/get-user/", 200)
         python_check(proxy, "/api/get-user%2F", None, 307, "/api/get-user/")
-    python_check(proxy, "/teams", "/teams", 307, base + "/teams/")
-    python_check(proxy, "/strict/users/", "/strict/users/", 404)
+    python_check(proxy, "/api/categories", "/api/categories", 307, base + "/api/categories/")
+    python_check(proxy, "/strict/customers/", "/strict/customers/", 404)
     python_check(proxy, "/orders/", "/orders/", 307, base + "/orders", 24)
     python_check(proxy, "/orders", "/orders", 200, size=24)
-    python_check(proxy, "/untrusted/", "/untrusted/", 307, "http://slash.test/untrusted")
-    python_check(proxy, "/users", "/users", 200)
+    python_check(proxy, "/api/returns/", "/api/returns/", 307, "http://localhost/api/returns")
+    python_check(proxy, "/customers", "/customers", 200)
     case = f"{proxy:7} HTTP/1.0 /api/"
     try:
         code, protocol, _, _ = request(proxy, "/api/", version="1.0")
@@ -150,7 +150,7 @@ for proxy in ("nginx", "envoy"):
 def shop_check(proxy, path, expected, field, value, basket=None):
     case = f"{proxy:7} Shop {path}"
     try:
-        code, _, body, headers = request(proxy, path, host="slash.test", basket=basket)
+        code, _, body, headers = request(proxy, path, host="localhost", basket=basket)
         if code != expected:
             raise ValueError(f"expected {expected}, got {code}")
         if code == 307:
@@ -184,10 +184,10 @@ for proxy in ("nginx", "envoy"):
     shop_check(proxy, "/api/products/unknown", 404, "detail", "Product not found")
     shop_check(proxy, "/api/cart", 200, "total", 425, {"items": [mug]})
     shop_check(proxy, "/api/checkout", 200, "total", 1000, {"items": [mug, tote]})
-    shop_check(proxy, "/api/checkout/", 307, "location", "https://slash.test/api/checkout", {"items": [mug]})
+    shop_check(proxy, "/api/checkout/", 307, "location", "https://localhost/api/checkout", {"items": [mug]})
     shop_check(proxy, "/api/cart", 409, "detail", "Only 3 left for Canvas tote",
                {"items": [dict(tote, quantity=4)]})
-    shop_check(proxy, "/api/products", 307, "location", "https://slash.test/api/products/")
+    shop_check(proxy, "/api/products", 307, "location", "https://localhost/api/products/")
 
 print(f"{len(failures)} failures")
 sys.exit(bool(failures))

@@ -29,21 +29,21 @@ def examples(host, target):
     """Select source examples for the submitted path, including near misses."""
     path = re.split(r"[?#]", target, maxsplit=1)[0]
     shared = ["Gateway / lab", "GatewayClass / eg", "EnvoyProxy / local"]
-    if host == "slash.test":
+    if host == "localhost":
         ingress = "python"
-        if re.fullmatch(r"/rewrite/[^/]+/?", path, re.I):
+        if re.fullmatch(r"/legacy/[^/]+/?", path, re.I):
             ingress = "strip-slash"
-        elif path.lower().startswith("/prefix/"):
+        elif path.lower().startswith("/v1/"):
             ingress = "strip-prefix"
         nginx = ["Ingress / " + ingress]
         if ingress != "python":
             nginx.append("Ingress / python")  # TLS and catch-all
         nginx.append("Service / slash-demo")
         envoy = ["HTTPRoute / python", "Service / slash-demo"]
-    elif path == "/upload" or path.startswith("/upload/"):
+    elif path == "/api/reviews/photo" or path.startswith("/api/reviews/photo/"):
         nginx = ["Ingress / limited", "Ingress / baseline", "Service / echo"]
         envoy = ["HTTPRoute / limited", "BackendTrafficPolicy / body-limit", "Service / echo"]
-    elif path.rstrip("/") == "/fixed":
+    elif path.rstrip("/") == "/api/store/maintenance":
         nginx = ["Ingress / baseline", "Service / echo"]
         envoy = ["HTTPRoute / fixed", "HTTPRouteFilter / maintenance"]
     else:

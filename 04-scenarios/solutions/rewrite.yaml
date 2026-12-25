@@ -5,12 +5,12 @@ metadata:
   labels: {gateway-lab: solution}
 spec:
   parentRefs: [{name: lab}]
-  hostnames: [slash.test]
+  hostnames: [localhost]
   rules:
     - matches:
-        - path: {type: Exact, value: /rewrite/users/}
+        - path: {type: Exact, value: /legacy/customers/}
       filters:
         - type: URLRewrite
           urlRewrite:
-            path: {type: ReplaceFullPath, replaceFullPath: /users}
+            path: {type: ReplaceFullPath, replaceFullPath: /customers}
       backendRefs: [{name: slash-demo, port: 80}]

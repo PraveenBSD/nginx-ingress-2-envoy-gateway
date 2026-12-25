@@ -11,30 +11,35 @@ app.mount("/strict", strict)
 async def record_target(request: Request, call_next):
     # Simulate trusted and ignored proxy scheme handling in this isolated demo.
     proto = request.headers.get("x-forwarded-proto", "")
-    if request.url.path != "/untrusted/" and proto == "https":
+    if request.url.path != "/api/returns/" and proto == "https":
         request.scope["scheme"] = "https"
     response = await call_next(request)
     response.headers["X-Lab-Path"] = request.scope["raw_path"].decode("ascii")
+    response.headers["X-Lab-Upstream"] = request.scope["http_version"]
     response.headers["X-Lab-Proto"] = proto
     response.headers["X-Lab-Scheme"] = request.scope["scheme"]
     return response
 
 
 @app.get("/api/get-user/")
-@app.get("/users")
-@app.get("/teams/")
-@app.get("/untrusted")
+@app.get("/customers")
+@app.get("/api/categories/")
+@app.get("/api/returns")
 @app.post("/orders")
-@strict.get("/users")
+@strict.get("/customers")
 async def endpoint(request: Request):
     result = {"path": request.url.path, "method": request.method,
               "bytes": len(await request.body()), "scheme": request.scope["scheme"]}
-    if request.url.path in ("/api/get-user/", "/users"):
+    if request.url.path in ("/api/get-user/", "/customers"):
         result["customer"] = {"id": "C-101", "name": "Mira", "membership": "Silver"}
+    if request.url.path == "/api/categories/":
+        result["categories"] = ["Stationery", "Drinkware", "Bags"]
+    if request.url.path == "/orders":
+        result["order"] = {"status": "received", "charged": False}
     return result
 
 
-# The browser holds the basket. Two proxies can replay a checkout without
+# Each request contains the basket. Two proxies can replay a checkout without
 # creating duplicate orders, decrementing inventory or charging a customer.
 PRODUCTS = {
     "mug": {"name": "Ceramic mug", "price": 350, "stock": 5},

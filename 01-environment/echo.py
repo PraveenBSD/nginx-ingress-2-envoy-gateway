@@ -8,8 +8,8 @@ class Echo(BaseHTTPRequestHandler):
 
     def do_GET(self):
         # Legacy fixed response comes from the application, not a snippet.
-        if self.path == "/fixed":
-            message = b"Maintenance window"
+        if self.path == "/api/store/maintenance":
+            message = b"Checkout is temporarily unavailable"
             self.send_response(503)
             self.send_header("Content-Type", "text/plain")
             self.send_header("Content-Length", str(len(message)))
@@ -19,12 +19,16 @@ class Echo(BaseHTTPRequestHandler):
             return
         size = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(size)
-        payload = json.dumps({
+        data = {
             "target": self.requestline.split()[1],
             "protocol": self.request_version,
             "bytes": len(body),
             "source": self.headers.get("X-Lab-Source"),
-        }).encode()
+        }
+        if self.path.startswith("/api/products/mug/image"):
+            data["product"] = "Ceramic mug"
+            data["upload"] = "Image accepted for validation"
+        payload = json.dumps(data).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))

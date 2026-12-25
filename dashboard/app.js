@@ -6,39 +6,35 @@ function node(tag, text, cls = '') {
   return element;
 }
 const presets = [
-  ['Store','Browse products','/api/products/','Both storefronts request the same catalog. Add a product to see how a cart becomes a POST request.'],
-  ['Store','Search for a tote','/api/products/?q=canvas','The query reaches FastAPI. Only the canvas tote matches.'],
-  ['Store','Product details','/api/products/mug','The SKU in the path identifies the ceramic mug. Prices come from the store.'],
-  ['Store','Encoded product link','/api/products%2Fmug','NGINX forwards the encoded separator. FastAPI decodes it and finds the mug.', 'Envoy redirects the shopper to /api/products/mug first. Try preserving the encoded slash to avoid the extra request.'],
-  ['Store','Missing product','/api/products/unknown','FastAPI returns 404 for an unknown SKU. X-Lab-Path confirms the proxy reached the store.'],
-  ['Store','Preview cart','/api/cart','The store calculates prices and delivery. Add a tote to reach free delivery with a mug.',null,[{sku:'mug',quantity:1}]],
-  ['Store','Demo checkout','/api/checkout','Both proxies submit the same basket. No payment is taken and inventory stays unchanged.',null,[{sku:'mug',quantity:1},{sku:'tote',quantity:1}]],
-  ['Store','Not enough stock','/api/cart','Four totes were requested, but only three are available. This 409 comes from the store.',null,[{sku:'tote',quantity:4}]],
-  ['Store','Checkout redirect','/api/checkout/','FastAPI redirects the POST to /api/checkout. Open Final to verify the basket survived the 307.',null,[{sku:'mug',quantity:1}]],
-  ['Store','Catalog missing slash','/api/products','FastAPI adds the required slash. Both proxies pass the redirect back to the shopper.'],
-  ['FastAPI', 'Regex vs prefix rewrite', '/rewrite/users/', 'The regex removes /rewrite and the final slash. FastAPI receives /users directly.', 'The prefix rule keeps the final slash. FastAPI sees /users/ and redirects to /users.'],
-  ['FastAPI', 'Get user · trailing slash', '/api/get-user/', 'The registered path reaches Python unchanged. FastAPI returns 200.'],
-  ['FastAPI', 'Get user · missing slash', '/api/get-user', 'FastAPI receives the slashless path and sends a 307 to /api/get-user/. The proxy passes it through.'],
-  ['FastAPI', 'Get user · double slash', '/api/get-user//', 'Both slashes reach Python. FastAPI returns 404.', 'Envoy merges the two slashes internally. Python receives /api/get-user/ and returns 200.'],
-  ['FastAPI', 'Get user · encoded slash', '/api/get-user%2F', 'Python receives the encoded path and matches the decoded endpoint.', 'Envoy sends a 307 to /api/get-user/ before the request reaches Python.'],
-  ['FastAPI', 'Prefix removal only', '/prefix/users/', 'Only /prefix is removed. FastAPI redirects /users/ to /users.'],
-  ['FastAPI', 'Extra trailing slash', '/users/', 'The proxy preserves /users/. FastAPI redirects to the registered path /users.'],
-  ['FastAPI', 'Missing trailing slash', '/teams', 'FastAPI adds the slash because the endpoint is registered as /teams/.'],
-  ['FastAPI', 'Redirects disabled', '/strict/users/', 'The strict router only accepts /strict/users. Python returns 404 without redirecting.'],
-  ['FastAPI', 'POST with a trailing slash', '/orders/', 'FastAPI returns 307. The HTTPS replay preserves the POST method and all 24 bytes.', null, 24],
-  ['FastAPI', 'Forwarded HTTPS trusted', '/users', 'Python uses the forwarded HTTPS scheme and serves the canonical URL directly.'],
-  ['FastAPI', 'Forwarded HTTPS ignored', '/untrusted/', 'The demo app ignores the forwarded scheme and generates an HTTP redirect. The lab stops before following it.'],
-  ['Paths', 'Encoded slash', '/api/a%2Fb', 'NGINX passes the encoded slash to the backend.', 'Envoy redirects to /api/a/b before contacting Python.'],
-  ['Paths', 'Prefix with trailing slash', '/api/', 'The prefix matches and the backend receives the trailing slash.'],
-  ['Paths', 'Exact path with extra slash', '/exact/', 'The exact route /exact does not match /exact/. The proxy returns 404.'],
-  ['Paths', 'Query and fragment', '/api/items?x=1&x=2#local', 'The client removes #local before sending. Both query values reach the application.'],
-  ['Paths', 'Double slash', '/api//items', 'The echo service receives both slashes.', 'Envoy merges adjacent slashes before forwarding.'],
-  ['Paths', 'Dot segments', '/api/a/../items', 'The original target reaches the backend.', 'Envoy resolves the parent segment to /api/items.'],
-  ['Protocol', 'HTTP/1.0', '/api/', 'NGINX accepts this legacy request and uses HTTP/1.1 upstream.', 'Envoy rejects HTTP/1.0 with 426 before the request reaches Python.', null, '1.0'],
-  ['Protocol', 'HTTP/2', '/api/version', 'TLS negotiates HTTP/2 with the client. The echo backend still receives HTTP/1.1.', null, null, '2'],
-  ['Limits', '64 KiB + 1 byte', '/upload', 'The Ingress body limit rejects 65,537 bytes.', 'The buffering policy rejects the same upload at 64 KiB.', 65537],
-  ['Limits', '1 MiB + 1 byte', '/api', 'The default 1 MiB body limit rejects the upload.', 'This streaming route forwards the full upload without a body limit policy.', 1048577],
-  ['Responses', 'Fixed 503', '/fixed', 'The application generates the maintenance message. Look for X-Lab-Origin in headers.', 'The gateway returns the maintenance message directly.']
+  ['Products','Product catalog','/api/products/','GET lists the products in stock. Compare the product IDs and prices returned through each proxy.'],
+  ['Products','Search with a query','/api/products/?q=canvas#reviews','Only q=canvas reaches the API. The client keeps #reviews locally, so the result contains the canvas tote.'],
+  ['Products','Look up a product','/api/products/mug','The mug SKU selects one product. Both proxies forward the path unchanged.'],
+  ['Products','Encoded product link','/api/products%2Fmug','NGINX forwards the encoded separator. FastAPI decodes it and finds the mug.', 'Envoy redirects to /api/products/mug before contacting the API. Apply the solution to preserve the encoded slash.'],
+  ['Products','Unknown SKU','/api/products/unknown','The API returns 404 because the SKU does not exist. The Python path header proves the request reached the application.'],
+  ['Products','Catalog missing slash','/api/products','FastAPI adds the required slash. Both proxies pass through its 307 redirect.'],
+  ['Cart & checkout','Calculate delivery','/api/cart','One mug costs ₹350. The API adds ₹75 delivery. Edit the JSON quantity to see when delivery becomes free.',null,[{sku:'mug',quantity:1}]],
+  ['Cart & checkout','Checkout with free delivery','/api/checkout','The mug and tote total ₹1,000. Delivery is free. This POST simulates an order without taking payment.',null,[{sku:'mug',quantity:1},{sku:'tote',quantity:1}]],
+  ['Cart & checkout','Stock conflict','/api/cart','The request asks for four totes. The API has three in stock and returns 409. Neither proxy rejected the request.',null,[{sku:'tote',quantity:4}]],
+  ['Cart & checkout','Checkout POST redirect','/api/checkout/','FastAPI redirects the POST to /api/checkout. Open Final to verify that the order details survived the 307.',null,[{sku:'mug',quantity:1}]],
+  ['Rewrites','Legacy customer URL','/legacy/customers/','The regex strips /legacy and the trailing slash. FastAPI receives /customers directly.', 'The prefix rule strips /legacy but leaves /customers/. FastAPI redirects to /customers.'],
+  ['Rewrites','Remove API version','/v1/customers/','Both proxies remove /v1. The remaining slash causes FastAPI to redirect to /customers.'],
+  ['Customers', 'Get user · trailing slash', '/api/get-user/', 'The registered path reaches Python unchanged. FastAPI returns 200.'],
+  ['Customers', 'Get user · missing slash', '/api/get-user', 'FastAPI receives the slashless path and sends a 307 to /api/get-user/. The proxy passes it through.'],
+  ['Customers', 'Get user · double slash', '/api/get-user//', 'Both slashes reach Python. FastAPI returns 404.', 'Envoy merges the two slashes internally. Python receives /api/get-user/ and returns 200.'],
+  ['Customers', 'Get user · encoded slash', '/api/get-user%2F', 'Python receives the encoded path and matches the decoded endpoint.', 'Envoy sends a 307 to /api/get-user/ before the request reaches Python.'],
+  ['Customers','Customer URL with extra slash','/customers/','The profile endpoint is /customers. FastAPI replies with a 307 to remove the final slash.'],
+  ['Customers','Strict customer lookup','/strict/customers/','The strict router only accepts /strict/customers. Python returns 404 without redirecting.'],
+  ['Customers','Trusted HTTPS forwarding','/customers','The customer API trusts the forwarded HTTPS scheme and serves the profile directly.'],
+  ['Customers','Returns redirect over HTTP','/api/returns/','The demo returns API ignores the forwarded HTTPS scheme and redirects to HTTP. The lab stops before following it.'],
+  ['Paths','Categories missing slash','/api/categories','The categories API requires a trailing slash. A 307 sends the client to /api/categories/.'],
+  ['Paths','Exact shipping rates path','/shipping/rates/','Only /shipping/rates matches. The extra slash causes a proxy 404 before the shipping service is reached.'],
+  ['Paths','Double slash in catalog','/api//products','The diagnostic backend records both slashes.','Envoy merges the slashes before the diagnostic backend records the path.'],
+  ['Paths','Relative product path','/api/orders/../products','The diagnostic backend sees the original request target.','Envoy resolves the parent segment to /api/products before forwarding.'],
+  ['Protocol','Legacy product lookup','/api/products/mug','NGINX accepts HTTP/1.0 and requests the mug over HTTP/1.1 upstream.', 'Envoy rejects HTTP/1.0 with 426 before reaching the product API.',null,'1.0'],
+  ['Protocol','HTTP/2 product lookup','/api/products/mug','The client negotiates HTTP/2. The upstream HTTP version shows how the proxy speaks to the product API.',null,null,'2'],
+  ['Uploads','Review photo limit','/api/reviews/photo','The review photo exceeds the 64 KiB Ingress limit by one byte.', 'The route buffering policy enforces the same limit and returns 413.',65537],
+  ['Uploads','Product image limit','/api/products/mug/image','The image exceeds the default 1 MiB limit by one byte.', 'The streaming route accepts the image. Apply the 1 MiB policy to match NGINX.',1048577],
+  ['Responses','Checkout maintenance','/api/store/maintenance','The backend sends the 503 maintenance message. Check X-Lab-Origin.', 'Envoy generates the same message directly without calling the backend.']
 ];
 const steps = {start:'Start Minikube',controllers:'Install controllers',backend:'Deploy backends + TLS',routes:'Apply Ingress and routes'};
 const actions = {...steps, setup:'Full setup', test:'Migration tests'};
@@ -58,65 +54,9 @@ function message(text='') {
   el('alert').hidden = !text;
   el('alert').textContent = text;
 }
-// Only the browser stores quantities. Prices and shipping come from FastAPI.
-let products = [], basket = {};
-const money = value => '₹' + value.toLocaleString('en-IN');
-const shopPaths = {cart:'/api/cart', checkout:'/api/checkout'};
-function shopAction(path, items) {
-  const index = presets.findIndex(row=>row[0] === 'Store' && row[2] === path);
-  el('scenario').value = index;
-  choose(items);
-}
-function renderShop() {
-  el('products').replaceChildren();
-  for (const item of products) {
-    const tile = node('div','','product');
-    const info = node('div');
-    info.append(node('strong',item.name),node('div',money(item.price)+' · '+item.stock+' in stock','meta'));
-    const qty = basket[item.sku] || 0;
-    const controls = node('div','','qty');
-    for (const delta of [-1,1]) {
-      const button = node('button',delta === 1 ? '+' : '−');
-      button.setAttribute('aria-label',(delta===1?'Add ':'Remove ')+item.name);
-      button.dataset.blocked = String(delta===1 ? qty >= item.stock : !qty);
-      button.onclick = () => {
-        basket[item.sku] = qty + delta;
-        const items = Object.entries(basket).filter(([,n])=>n).map(([sku,quantity])=>({sku,quantity}));
-        shopAction(items.length ? shopPaths.cart : '/api/products/',items.length ? items : null);
-      };
-      controls.append(button);
-      if(delta === -1) controls.append(node('span',qty));
-    }
-    tile.append(info,controls);
-    el('products').append(tile);
-  }
-  const count = Object.values(basket).reduce((a,b)=>a+b,0);
-  el('checkout').dataset.blocked = String(!count);
-  el('cartTotal').textContent = count ? count+(count===1?' item':' items')+' · Calculating…' : 'Add an item to see the cart request.';
-  lock();
-}
-el('checkout').onclick = () => shopAction(shopPaths.checkout,
-  Object.entries(basket).filter(([,n])=>n).map(([sku,quantity])=>({sku,quantity})));
-el('resetCart').onclick = () => {basket={};shopAction('/api/products/');};
-function shopResult(data,a,b) {
-  if (el('store').hidden) return;
-  if (a.code !== '200' || a.body !== b.body) {
-    el('cartTotal').textContent = 'Check the two responses below.';
-    return;
-  }
-  const result = JSON.parse(a.body);
-  if (result.products) {
-    products = result.products;
-    renderShop();
-  } else if (result.total !== undefined) {
-    const confirmed = data.path === shopPaths.checkout;
-    el('cartTotal').textContent = (confirmed ? 'Demo order confirmed · ' : '') +
-      money(result.subtotal)+' + '+money(result.shipping)+' delivery = '+money(result.total);
-  }
-}
 // Compatibility experiments use one named resource at a time.
 const fixes = {
-  rewrite:['Exact path rewrite','Only /rewrite/users/','Send /users to Python directly, avoiding the 307.'],
+  rewrite:['Exact path rewrite','Only /legacy/customers/','Send /customers to Python directly, avoiding the 307.'],
   encoded:['Encoded slashes','Gateway-wide','Preserve %2F for the application. Review authorization before changing path handling.'],
   double:['Repeated slashes','Gateway-wide','Preserve both slashes like NGINX. The customer profile path will return 404.'],
   legacy:['Legacy HTTP','Gateway-wide','Allow HTTP/1.0 with Host. This compatibility option also enables HTTP/0.9 in Envoy.'],
@@ -124,12 +64,12 @@ const fixes = {
 };
 let active = '', previous = '', latest = '', selectedFix = '';
 function experiment(data) {
-  if (data.host === 'slash.test') return ({
-    '/api/products%2Fmug':'encoded','/rewrite/users/':'rewrite','/api/get-user%2F':'encoded','/api/get-user//':'double'
-  })[data.path];
   if (data.version === '1.0') return 'legacy';
-  if (data.path === '/api' && data.size > 1048576) return 'limit';
-  return ({'/api/a%2Fb':'encoded','/api//items':'double'})[data.path];
+  if (data.path === '/api/products/mug/image' && data.size > 1048576) return 'limit';
+  return ({
+    '/api/products%2Fmug':'encoded','/legacy/customers/':'rewrite','/api/get-user%2F':'encoded',
+    '/api/get-user//':'double','/api//products':'double'
+  })[data.path];
 }
 function activeBanner(key) {
   active = key;
@@ -174,7 +114,7 @@ async function toggleSolution() {
 }
 el('removeFix').onclick = el('toggleFix').onclick = toggleSolution;
 function lock() {
-  document.querySelectorAll('[data-action], #request input, #request select, #request textarea, #send, #scenario, #groups button, #store button, #toggleFix, #removeFix')
+  document.querySelectorAll('[data-action], #request input, #request select, #request textarea, #send, #scenario, #groups button, #toggleFix, #removeFix')
     .forEach(button => button.disabled = running || pending || button.dataset.blocked === "true" || (!!active && !!button.dataset.action));
 }
 async function post(path, data) {
@@ -190,10 +130,9 @@ function fields() {
   el('size').disabled = el('size').hidden || el('payload').hidden;
 }
 function preview() {
-  const host = el('host').value;
   const method = el('method').value;
-  const lines = [method+' https://'+host+el('path').value+' HTTP/'+el('version').value,
-    'Host: '+host, 'Accept: application/json'];
+  const lines = [method+' '+el('path').value+' HTTP/'+el('version').value,
+    'Accept: application/json'];
   if (method === 'POST') {
     const size = el('body').hidden ? el('size').value : new TextEncoder().encode(el('body').value).length;
     lines.push('Content-Type: '+(el('mode').value === 'JSON' ? 'application/json' : 'application/octet-stream'),'Content-Length: '+size);
@@ -234,7 +173,7 @@ for (const [title, entries] of groups) {
   const summary = node('summary',title);
   summary.append(node('span',entries.length));
   section.append(summary);
-  section.open = title === 'Store' || title === 'Get user';
+  section.open = title === 'Products' || title === 'Get user';
   for (const [label,index] of entries) {
     const text = label[0].toUpperCase()+label.slice(1);
     group.append(new Option(text,index));
@@ -248,7 +187,6 @@ addScenario(el('groups'),'Custom request','custom');
 function highlight() {
   const key = el('scenario').value;
   const preset = presets[key];
-  el('store').hidden = !['Browse products','Preview cart','Demo checkout'].includes(preset?.[1]);
   el('title').textContent = preset?.[1] || 'Custom request';
   el('category').textContent = preset ? 'Scenario  /  '+preset[0] : 'Request builder';
   for (const b of document.querySelectorAll('#groups button')) {
@@ -260,7 +198,7 @@ function highlight() {
 }
 highlight();
 el('scenario').onchange = () => choose();
-function choose(items) {
+function choose() {
   previous = '';
   highlight();
   const preset = presets[el('scenario').value];
@@ -269,12 +207,7 @@ function choose(items) {
     return;
   }
   const [category,label,path,,,size,version='1.1'] = preset;
-  const lines = items || (Array.isArray(size) ? size : null);
-  if (category === 'Store') {
-    basket = Object.fromEntries((lines || []).map(x=>[x.sku,x.quantity]));
-    renderShop();
-  }
-  el('host').value = ['FastAPI','Store'].includes(category) ? 'slash.test' : 'lab.test';
+  const lines = Array.isArray(size) ? size : null;
   el('path').value = path;
   el('version').value = version;
   el('method').value = size ? 'POST' : 'GET';
@@ -341,10 +274,10 @@ function response(id, result) {
   container.replaceChildren(top);
   if (result?.code) {
     const {code, protocol, ms, headers, body} = result;
-    const reason = {426:'Upgrade Required',200:'OK',307:'Temporary Redirect',404:'Not Found',413:'Too Large',503:'Unavailable'};
+    const reason = {409:'Conflict',422:'Invalid request',426:'Upgrade Required',200:'OK',307:'Temporary Redirect',404:'Not Found',413:'Too Large',503:'Unavailable'};
     top.append(node('span',code+' '+(reason[code] || ''),'badge '+(code === '200'?'ok':'warn')));
     const tabs = node('div','','tabs');
-    const location = headers.match(/^location:\s*(.+)$/im)?.[1];
+    const location = headers.match(/^location:\s*(.+)$/im)?.[1]?.replace(/^https:\/\/localhost(?=\/)/, '');
     const preset = presets[el('scenario').value];
     if (id === 'envoy' && active && selectedFix === active) {
       container.append(node('p','Solution active. '+fixes[active][2],'explain'));
@@ -353,7 +286,7 @@ function response(id, result) {
     const path = read('x-lab-path');
     if (path) {
       const trace = node('div','','trace');
-      const items = [['Python path',path],['Forwarded proto',read('x-lab-proto')],['App scheme',read('x-lab-scheme')],['Location',location]];
+      const items = [['API path',path],['Upstream HTTP',read('x-lab-upstream')],['Forwarded proto',read('x-lab-proto')],['App scheme',read('x-lab-scheme')],['Location',location]];
       if (result.final) items.push(['After redirect',result.final.code || 'Replay failed']);
       for (const [key,value] of items) {
         if (!value) continue;
@@ -388,7 +321,7 @@ function response(id, result) {
 el('request').onsubmit = async event => {
   event.preventDefault();
   if (pending || running) return;
-  const data = {host:el('host').value,method:el('method').value,path:el('path').value,version:el('version').value};
+  const data = {method:el('method').value,path:el('path').value,version:el('version').value};
   if (data.method === 'POST') {
     if (el('body').hidden) data.size = Number(el('size').value);
     else { data.body = el('body').value; data.json = el('mode').value === 'JSON'; }
@@ -402,7 +335,6 @@ el('request').onsubmit = async event => {
   try {
     const [a,b] = await post('/compare',data);
     solution(data,b);
-    shopResult(data,a,b);
     response('nginx',a); response('envoy',b);
     previous = '';
     const status = a.error || b.error ? 'Connection failed' : a.code !== b.code ? 'Different status codes' :

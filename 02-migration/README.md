@@ -1,7 +1,7 @@
 # 02 · Move one hostname in parallel
 
 1. Inventory the old Ingress paths, class, TLS secret, rewrite rules and defaults inherited from the controller ConfigMap. Capture real client status, Location, content type and upstream target. Mark which APIs depend on encoded slashes or large uploads.
-2. Read [ingress.yaml](ingress.yaml). Two resources scope the upload limit to /upload. Both use lab.test. The application answers /fixed.
+2. Read [ingress.yaml](ingress.yaml). Two resources scope the upload limit to /api/reviews/photo. Both use echo.localhost. The application answers /api/store/maintenance.
 3. Read [gateway.yaml](gateway.yaml). GatewayClass selects the controller. The Gateway owns the HTTPS listener and reuses the certificate. The local EnvoyProxy config requests a ClusterIP. The lab deliberately compares HTTPS only.
 4. Read [routes.yaml](routes.yaml). HTTPRoutes attach via parentRefs. The limited route is separate because the buffer policy targets an entire route. The fixed route has no backend. The baseline adds X-Lab-Source to make the Envoy path visible.
 5. Run `./02-migration/apply.sh` then `./04-scenarios/test.sh`. The runner requires a programmed Gateway, accepted routes with resolved references and an accepted policy. Verify the actual responses as well. A valid manifest alone cannot prove matching behavior.

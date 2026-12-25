@@ -2,16 +2,16 @@ PASS service HTTP/1.1 /api/ping  200 HTTP/1.1 -> {'target': '/api/ping', 'protoc
 PASS nginx   HTTP/1.1 /api  200 HTTP/1.1 -> {'target': '/api', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
 PASS nginx   HTTP/1.1 /api/  200 HTTP/1.1 -> {'target': '/api/', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
 PASS nginx   HTTP/1.1 /api/a  200 HTTP/1.1 -> {'target': '/api/a', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
-PASS nginx   HTTP/1.1 /exact  200 HTTP/1.1 -> {'target': '/exact', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
-PASS nginx   HTTP/1.1 /exact/  404 HTTP/1.1
+PASS nginx   HTTP/1.1 /shipping/rates  200 HTTP/1.1 -> {'target': '/shipping/rates', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
+PASS nginx   HTTP/1.1 /shipping/rates/  404 HTTP/1.1
 PASS nginx   HTTP/1.1 /apix  404 HTTP/1.1
 PASS nginx   HTTP/1.1 /API  404 HTTP/1.1
 PASS nginx   HTTP/1.1 /missing  404 HTTP/1.1
 PASS nginx   HTTP/2 /api/version  200 HTTP/2 -> {'target': '/api/version', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
 PASS nginx   HTTP/1.1 /api 1048576B 200 HTTP/1.1 -> {'target': '/api', 'protocol': 'HTTP/1.1', 'bytes': 1048576, 'source': None}
 PASS nginx   HTTP/1.1 /api 1048577B 413 HTTP/1.1
-PASS nginx   HTTP/1.1 /upload 65536B 200 HTTP/1.1 -> {'target': '/upload', 'protocol': 'HTTP/1.1', 'bytes': 65536, 'source': None}
-PASS nginx   HTTP/1.1 /upload 65537B 413 HTTP/1.1
+PASS nginx   HTTP/1.1 /api/reviews/photo 65536B 200 HTTP/1.1 -> {'target': '/api/reviews/photo', 'protocol': 'HTTP/1.1', 'bytes': 65536, 'source': None}
+PASS nginx   HTTP/1.1 /api/reviews/photo 65537B 413 HTTP/1.1
 PASS nginx   HTTP/1.1 /api/items?x=1&x=2&q=a+b  200 HTTP/1.1 -> {'target': '/api/items?x=1&x=2&q=a+b', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
 PASS nginx   HTTP/1.1 /api/items?x=1#local  200 HTTP/1.1 -> {'target': '/api/items?x=1', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
 PASS nginx   HTTP/1.1 /api/a%23b%3Fc?q=%26  200 HTTP/1.1 -> {'target': '/api/a%23b%3Fc?q=%26', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
@@ -19,23 +19,23 @@ PASS nginx   HTTP/1.1 /api/a%2Fb  200 HTTP/1.1 -> {'target': '/api/a%2Fb', 'prot
 PASS nginx   HTTP/1.1 /api/a/b  200 HTTP/1.1 -> {'target': '/api/a/b', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
 PASS nginx   HTTP/1.1 /api//items  200 HTTP/1.1 -> {'target': '/api//items', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
 PASS nginx   HTTP/1.1 /api/a/../items  200 HTTP/1.1 -> {'target': '/api/a/../items', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': None}
-PASS nginx   HTTP/1.1 /fixed  503 HTTP/1.1 Maintenance window
-PASS nginx   HTTP/2 /fixed  503 HTTP/2 Maintenance window
-PASS nginx   HTTP/2 /upload 65536B 200 HTTP/2 -> {'target': '/upload', 'protocol': 'HTTP/1.1', 'bytes': 65536, 'source': None}
-PASS nginx   HTTP/2 /upload 65537B 413 HTTP/2
+PASS nginx   HTTP/1.1 /api/store/maintenance  503 HTTP/1.1 Checkout is temporarily unavailable
+PASS nginx   HTTP/2 /api/store/maintenance  503 HTTP/2 Checkout is temporarily unavailable
+PASS nginx   HTTP/2 /api/reviews/photo 65536B 200 HTTP/2 -> {'target': '/api/reviews/photo', 'protocol': 'HTTP/1.1', 'bytes': 65536, 'source': None}
+PASS nginx   HTTP/2 /api/reviews/photo 65537B 413 HTTP/2
 PASS envoy   HTTP/1.1 /api  200 HTTP/1.1 -> {'target': '/api', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
 PASS envoy   HTTP/1.1 /api/  200 HTTP/1.1 -> {'target': '/api/', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
 PASS envoy   HTTP/1.1 /api/a  200 HTTP/1.1 -> {'target': '/api/a', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
-PASS envoy   HTTP/1.1 /exact  200 HTTP/1.1 -> {'target': '/exact', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
-PASS envoy   HTTP/1.1 /exact/  404 HTTP/1.1
+PASS envoy   HTTP/1.1 /shipping/rates  200 HTTP/1.1 -> {'target': '/shipping/rates', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
+PASS envoy   HTTP/1.1 /shipping/rates/  404 HTTP/1.1
 PASS envoy   HTTP/1.1 /apix  404 HTTP/1.1
 PASS envoy   HTTP/1.1 /API  404 HTTP/1.1
 PASS envoy   HTTP/1.1 /missing  404 HTTP/1.1
 PASS envoy   HTTP/2 /api/version  200 HTTP/2 -> {'target': '/api/version', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
 PASS envoy   HTTP/1.1 /api 1048576B 200 HTTP/1.1 -> {'target': '/api', 'protocol': 'HTTP/1.1', 'bytes': 1048576, 'source': 'envoy'}
 PASS envoy   HTTP/1.1 /api 1048577B 200 HTTP/1.1 -> {'target': '/api', 'protocol': 'HTTP/1.1', 'bytes': 1048577, 'source': 'envoy'}
-PASS envoy   HTTP/1.1 /upload 65536B 200 HTTP/1.1 -> {'target': '/upload', 'protocol': 'HTTP/1.1', 'bytes': 65536, 'source': None}
-PASS envoy   HTTP/1.1 /upload 65537B 413 HTTP/1.1
+PASS envoy   HTTP/1.1 /api/reviews/photo 65536B 200 HTTP/1.1 -> {'target': '/api/reviews/photo', 'protocol': 'HTTP/1.1', 'bytes': 65536, 'source': None}
+PASS envoy   HTTP/1.1 /api/reviews/photo 65537B 413 HTTP/1.1
 PASS envoy   HTTP/1.1 /api/items?x=1&x=2&q=a+b  200 HTTP/1.1 -> {'target': '/api/items?x=1&x=2&q=a+b', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
 PASS envoy   HTTP/1.1 /api/items?x=1#local  200 HTTP/1.1 -> {'target': '/api/items?x=1', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
 PASS envoy   HTTP/1.1 /api/a%23b%3Fc?q=%26  200 HTTP/1.1 -> {'target': '/api/a%23b%3Fc?q=%26', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
@@ -43,37 +43,37 @@ PASS envoy   HTTP/1.1 /api/a%2Fb  307 HTTP/1.1 -> /api/a/b
 PASS envoy   HTTP/1.1 /api/a/b  200 HTTP/1.1 -> {'target': '/api/a/b', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
 PASS envoy   HTTP/1.1 /api//items  200 HTTP/1.1 -> {'target': '/api/items', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
 PASS envoy   HTTP/1.1 /api/a/../items  200 HTTP/1.1 -> {'target': '/api/items', 'protocol': 'HTTP/1.1', 'bytes': 0, 'source': 'envoy'}
-PASS envoy   HTTP/1.1 /fixed  503 HTTP/1.1 Maintenance window
-PASS envoy   HTTP/2 /fixed  503 HTTP/2 Maintenance window
-PASS envoy   HTTP/2 /upload 65536B 200 HTTP/2 -> {'target': '/upload', 'protocol': 'HTTP/1.1', 'bytes': 65536, 'source': None}
-PASS envoy   HTTP/2 /upload 65537B 413 HTTP/2
-PASS nginx   FastAPI /rewrite/users/ 200 /users direct
-PASS nginx   FastAPI /prefix/users/ 307 /users/ https://slash.test/users
-PASS nginx   FastAPI /users/ 307 /users/ https://slash.test/users
+PASS envoy   HTTP/1.1 /api/store/maintenance  503 HTTP/1.1 Checkout is temporarily unavailable
+PASS envoy   HTTP/2 /api/store/maintenance  503 HTTP/2 Checkout is temporarily unavailable
+PASS envoy   HTTP/2 /api/reviews/photo 65536B 200 HTTP/2 -> {'target': '/api/reviews/photo', 'protocol': 'HTTP/1.1', 'bytes': 65536, 'source': None}
+PASS envoy   HTTP/2 /api/reviews/photo 65537B 413 HTTP/2
+PASS nginx   FastAPI /legacy/customers/ 200 /customers direct
+PASS nginx   FastAPI /v1/customers/ 307 /customers/ https://localhost/customers
+PASS nginx   FastAPI /customers/ 307 /customers/ https://localhost/customers
 PASS nginx   FastAPI /api/get-user/ 200 /api/get-user/ direct
-PASS nginx   FastAPI /api/get-user 307 /api/get-user https://slash.test/api/get-user/
+PASS nginx   FastAPI /api/get-user 307 /api/get-user https://localhost/api/get-user/
 PASS nginx   FastAPI /api/get-user// 404 /api/get-user// direct
 PASS nginx   FastAPI /api/get-user%2F 200 /api/get-user%2F direct
-PASS nginx   FastAPI /teams 307 /teams https://slash.test/teams/
-PASS nginx   FastAPI /strict/users/ 404 /strict/users/ direct
-PASS nginx   FastAPI /orders/ 307 /orders/ https://slash.test/orders
+PASS nginx   FastAPI /api/categories 307 /api/categories https://localhost/api/categories/
+PASS nginx   FastAPI /strict/customers/ 404 /strict/customers/ direct
+PASS nginx   FastAPI /orders/ 307 /orders/ https://localhost/orders
 PASS nginx   FastAPI /orders 200 /orders direct
-PASS nginx   FastAPI /untrusted/ 307 /untrusted/ http://slash.test/untrusted
-PASS nginx   FastAPI /users 200 /users direct
+PASS nginx   FastAPI /api/returns/ 307 /api/returns/ http://localhost/api/returns
+PASS nginx   FastAPI /customers 200 /customers direct
 PASS nginx   HTTP/1.0 /api/ 200 response HTTP/1.1
-PASS envoy   FastAPI /rewrite/users/ 307 /users/ https://slash.test/users
-PASS envoy   FastAPI /prefix/users/ 307 /users/ https://slash.test/users
-PASS envoy   FastAPI /users/ 307 /users/ https://slash.test/users
+PASS envoy   FastAPI /legacy/customers/ 307 /customers/ https://localhost/customers
+PASS envoy   FastAPI /v1/customers/ 307 /customers/ https://localhost/customers
+PASS envoy   FastAPI /customers/ 307 /customers/ https://localhost/customers
 PASS envoy   FastAPI /api/get-user/ 200 /api/get-user/ direct
-PASS envoy   FastAPI /api/get-user 307 /api/get-user https://slash.test/api/get-user/
+PASS envoy   FastAPI /api/get-user 307 /api/get-user https://localhost/api/get-user/
 PASS envoy   FastAPI /api/get-user// 200 /api/get-user/ direct
 PASS envoy   FastAPI /api/get-user%2F 307 proxy /api/get-user/
-PASS envoy   FastAPI /teams 307 /teams https://slash.test/teams/
-PASS envoy   FastAPI /strict/users/ 404 /strict/users/ direct
-PASS envoy   FastAPI /orders/ 307 /orders/ https://slash.test/orders
+PASS envoy   FastAPI /api/categories 307 /api/categories https://localhost/api/categories/
+PASS envoy   FastAPI /strict/customers/ 404 /strict/customers/ direct
+PASS envoy   FastAPI /orders/ 307 /orders/ https://localhost/orders
 PASS envoy   FastAPI /orders 200 /orders direct
-PASS envoy   FastAPI /untrusted/ 307 /untrusted/ http://slash.test/untrusted
-PASS envoy   FastAPI /users 200 /users direct
+PASS envoy   FastAPI /api/returns/ 307 /api/returns/ http://localhost/api/returns
+PASS envoy   FastAPI /customers 200 /customers direct
 PASS envoy   HTTP/1.0 /api/ 426 response HTTP/1.1
 PASS nginx   Shop /api/products/ 200 products ['mug', 'tote', 'journal']
 PASS nginx   Shop /api/products/?q=canvas 200 products ['tote']
@@ -82,9 +82,9 @@ PASS nginx   Shop /api/products%2Fmug 200 price 350
 PASS nginx   Shop /api/products/unknown 404 detail Product not found
 PASS nginx   Shop /api/cart 200 total 425
 PASS nginx   Shop /api/checkout 200 total 1000
-PASS nginx   Shop /api/checkout/ 307 location https://slash.test/api/checkout
+PASS nginx   Shop /api/checkout/ 307 location https://localhost/api/checkout
 PASS nginx   Shop /api/cart 409 detail Only 3 left for Canvas tote
-PASS nginx   Shop /api/products 307 location https://slash.test/api/products/
+PASS nginx   Shop /api/products 307 location https://localhost/api/products/
 PASS envoy   Shop /api/products/ 200 products ['mug', 'tote', 'journal']
 PASS envoy   Shop /api/products/?q=canvas 200 products ['tote']
 PASS envoy   Shop /api/products/mug 200 price 350
@@ -92,7 +92,7 @@ PASS envoy   Shop /api/products%2Fmug 307 location /api/products/mug
 PASS envoy   Shop /api/products/unknown 404 detail Product not found
 PASS envoy   Shop /api/cart 200 total 425
 PASS envoy   Shop /api/checkout 200 total 1000
-PASS envoy   Shop /api/checkout/ 307 location https://slash.test/api/checkout
+PASS envoy   Shop /api/checkout/ 307 location https://localhost/api/checkout
 PASS envoy   Shop /api/cart 409 detail Only 3 left for Canvas tote
-PASS envoy   Shop /api/products 307 location https://slash.test/api/products/
+PASS envoy   Shop /api/products 307 location https://localhost/api/products/
 0 failures

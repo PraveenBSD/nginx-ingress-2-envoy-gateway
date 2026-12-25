@@ -5,10 +5,10 @@ metadata:
 spec:
   ingressClassName: nginx
   tls:
-    - hosts: [lab.test]
+    - hosts: [echo.localhost]
       secretName: lab-tls
   rules:
-    - host: lab.test
+    - host: echo.localhost
       http:
         paths:
           - path: /api
@@ -17,10 +17,10 @@ spec:
               service:
                 name: echo
                 port: {number: 80}
-          - path: /exact
+          - path: /shipping/rates
             pathType: Exact
             backend: *echo
-          - path: /fixed
+          - path: /api/store/maintenance
             pathType: Exact
             backend: *echo
 ---
@@ -33,10 +33,10 @@ metadata:
 spec:
   ingressClassName: nginx
   rules:
-    - host: lab.test
+    - host: echo.localhost
       http:
         paths:
-          - path: /upload
+          - path: /api/reviews/photo
             pathType: Prefix
             backend:
               service:
