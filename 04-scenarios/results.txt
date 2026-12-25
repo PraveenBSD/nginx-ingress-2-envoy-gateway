@@ -47,4 +47,24 @@ PASS envoy   HTTP/1.1 /fixed  503 HTTP/1.1 Maintenance window
 PASS envoy   HTTP/2 /fixed  503 HTTP/2 Maintenance window
 PASS envoy   HTTP/2 /upload 65536B 200 HTTP/2 -> {'target': '/upload', 'protocol': 'HTTP/1.1', 'bytes': 65536, 'source': None}
 PASS envoy   HTTP/2 /upload 65537B 413 HTTP/2
+PASS nginx   FastAPI /rewrite/users/ 200 /users direct
+PASS nginx   FastAPI /prefix/users/ 307 /users/ https://slash.test/users
+PASS nginx   FastAPI /users/ 307 /users/ https://slash.test/users
+PASS nginx   FastAPI /teams 307 /teams https://slash.test/teams/
+PASS nginx   FastAPI /strict/users/ 404 /strict/users/ direct
+PASS nginx   FastAPI /orders/ 307 /orders/ https://slash.test/orders
+PASS nginx   FastAPI /orders 200 /orders direct
+PASS nginx   FastAPI /untrusted/ 307 /untrusted/ http://slash.test/untrusted
+PASS nginx   FastAPI /users 200 /users direct
+PASS nginx   HTTP/1.0 /api/ 200 response HTTP/1.1
+PASS envoy   FastAPI /rewrite/users/ 307 /users/ https://slash.test/users
+PASS envoy   FastAPI /prefix/users/ 307 /users/ https://slash.test/users
+PASS envoy   FastAPI /users/ 307 /users/ https://slash.test/users
+PASS envoy   FastAPI /teams 307 /teams https://slash.test/teams/
+PASS envoy   FastAPI /strict/users/ 404 /strict/users/ direct
+PASS envoy   FastAPI /orders/ 307 /orders/ https://slash.test/orders
+PASS envoy   FastAPI /orders 200 /orders direct
+PASS envoy   FastAPI /untrusted/ 307 /untrusted/ http://slash.test/untrusted
+PASS envoy   FastAPI /users 200 /users direct
+PASS envoy   HTTP/1.0 /api/ 426 response HTTP/1.1
 0 failures

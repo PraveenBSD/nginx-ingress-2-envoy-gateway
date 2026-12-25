@@ -1,6 +1,6 @@
 # 04 · What changed on the wire?
 
-Run `./04-scenarios/test.sh` from the root after setup. [Recorded output](results.txt) covers 49 requests against the pinned versions. [compare.py](compare.py) asserts the differences below. Results reflect these manifests and can change with listener settings, versions and application behavior.
+Run `./04-scenarios/test.sh` from the root after setup. [Recorded output](results.txt) covers 69 requests against the pinned versions. [compare.py](compare.py) asserts the differences below. Results reflect these manifests and can change with listener settings, versions and application behavior.
 
 ## 1. Trailing slash and matching
 
@@ -31,7 +31,7 @@ NGINX defaults to 1m. Envoy Gateway has no equivalent default whole-body cap on 
 
 ## 4. URL parsing and normalization
 
-Curl uses --path-as-is and never follows redirects. The app reports its raw target, so these results separate browser behavior from proxy behavior.
+Curl uses --path-as-is and the CLI leaves redirects unfollowed. The app reports its raw target, so these results separate browser behavior from proxy behavior.
 
 | Client target | NGINX upstream target | Envoy result |
 |---|---|---|
@@ -68,3 +68,25 @@ In another terminal from the same directory, run the following. Switch to --http
 curl -i --http2 --path-as-is --noproxy '*' --cacert .lab/cert.pem \
   --resolve lab.test:19443:127.0.0.1 'https://lab.test:19443/api/a%2Fb'
 ```
+
+## 6. FastAPI redirects and rewrites
+
+Select **Regex vs prefix rewrite** on the dashboard. The hostname slash.test keeps regex matching separate from lab.test. The service image builds in Minikube from [the Python demo](../01-environment/python/app.py). The [routing rules](../02-migration/slashes.yaml) make the following differences reproducible.
+
+| Request | NGINX → FastAPI | Envoy → FastAPI |
+|---|---|---|
+| /rewrite/users/ | /users → 200 | /users/ → 307 |
+| /prefix/users/ | /users/ → 307 | /users/ → 307 |
+| /users/ | 307 to /users | 307 to /users |
+| /teams | 307 to /teams/ | 307 to /teams/ |
+| /strict/users/ | 404 | 404 |
+| POST /orders/ | 307 to /orders | 307 to /orders |
+| /untrusted/ | 307 to HTTP | 307 to HTTP |
+
+The first row deliberately compares **different rules**. NGINX captures just the path segment while Envoy replaces only the prefix. The second row controls for this difference. Both preserve the final slash and FastAPI supplies the redirect. For a known endpoint, an exact match and ReplaceFullPath to /users can avoid that extra hop.
+
+The app reports its incoming path, forwarded protocol and effective scheme in X-Lab response headers. The untrusted example deliberately ignores forwarded HTTPS in middleware. Production applications should only accept proxy headers from trusted proxies. The dashboard replays at most one HTTPS redirect to a known demo endpoint. Open Final for the replay body. It never follows the HTTP downgrade.
+
+## 7. Legacy HTTP
+
+With HTTP/1.0 plus a Host header, NGINX accepted /api/ and Envoy returned 426. The requested version is shown in the composer and the response version in each card. They can differ.

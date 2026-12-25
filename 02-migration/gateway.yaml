@@ -29,7 +29,6 @@ spec:
       name: local
   listeners:
     - name: https
-      hostname: lab.test
       port: 443
       protocol: HTTPS
       tls:

@@ -3,7 +3,7 @@
 body{margin:0;background:#f4f7fa;color:var(--ink);font:15px/1.55 system-ui,sans-serif}
 header{background:#102436;color:white}
 .bar,main{max-width:1160px;margin:auto;padding:0 32px}
-.bar,.brand,nav,.row,.heading,.fields,footer,#presets,.step{display:flex;align-items:center}
+.bar,.brand,nav,.row,.heading,.fields,footer,.step{display:flex;align-items:center}
 .bar{gap:60px;min-height:74px}
 .brand{gap:11px;font-size:20px;font-weight:740;letter-spacing:-.6px}
 nav{gap:22px}
@@ -34,10 +34,8 @@ p{color:var(--muted);margin-bottom:20px}
 #path{flex:1;min-width:0;background:#f8fafc;font-size:16px}
 .primary{background:var(--green);border-color:var(--green);color:white;padding-inline:22px}
 .primary:hover{background:#05614c;color:white}
-#presets{flex-wrap:wrap;gap:7px}
-#presets button,.tab{padding:5px 11px;font-size:12px;color:var(--muted);font-weight:550}
-#presets button{border-radius:20px}
-#presets .active,.tab.active,.good,.ok{background:#e3f8ef;color:#056953;border-color:#a8e3d1}
+.tab{padding:5px 11px;font-size:12px;color:var(--muted);font-weight:550}
+.tab.active,.good,.ok{background:#e3f8ef;color:#056953;border-color:#a8e3d1}
 #payload{margin-bottom:14px}
 textarea{width:100%;margin-top:8px}
 .results{margin:26px 0 13px}
@@ -64,3 +62,44 @@ article pre{margin:0 18px 18px;min-height:172px}
 #log{margin-top:12px;background:var(--ink);color:#dcebf7}
 footer{margin:32px 0;border-top:1px solid var(--line);padding-top:18px}
 @media(max-width:800px){.bar,main{padding:0 16px}.bar{flex-wrap:wrap;gap:0;padding-top:14px}nav{order:3;width:100%}nav button{padding:12px 4px}.pair{grid-template-columns:1fr}.fields{display:grid;grid-template-columns:100px 1fr}.fields>*{width:100%;padding-inline:7px}.composer,.steps{padding:16px}.heading{margin-top:22px}.heading button{max-width:135px;padding:9px}.meta{font-size:11px}.tabs{padding:12px}.row{flex-wrap:wrap}.brand{font-size:17px}#health{font-size:11px}footer{flex-wrap:wrap}.host{font-size:11px}#size{width:110px}}
+
+/* Scenario selection and upstream observations */
+.scenario-label{display:block;font-weight:650;color:var(--ink);margin-bottom:6px}
+#scenario{width:100%;font-weight:600;background:#f0fbf7;color:#08654f;border-color:#a7dccc}
+#requestInfo summary{cursor:pointer;color:var(--muted);font-size:13px}
+#wire{margin-top:8px}
+.explain{padding:14px 19px 0;margin:0;font-size:14px;line-height:1.5}
+.trace{margin:12px 18px 0;padding:10px 14px;background:#f4f7fa;border-radius:8px;color:var(--muted);font-size:13px}
+.trace .row{gap:4px;padding:2px 0}
+.trace code{color:var(--ink);overflow-wrap:anywhere;font-size:13px}
+article pre{min-height:0;max-height:280px;font-size:13px}
+.tabs{flex-wrap:wrap}
+#summary{overflow-wrap:anywhere}
+@media(max-width:900px){
+  .fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+  .fields>*{width:100%;min-width:0;padding:8px;height:42px}
+  #path{grid-column:1/-1;grid-row:2}
+  #host{grid-column:2;grid-row:1}
+  #method{grid-column:1;grid-row:1}
+  #send{padding:6px}
+  select,input{font-size:16px}
+  .composer{padding:14px}
+  #scenario{padding:10px}
+  .results{gap:4px;margin-top:18px}
+  .heading{gap:8px}
+  .heading button{font-size:12px;max-width:115px}
+  .trace,article pre{margin-inline:12px}
+  article>.row{padding:12px;gap:5px}
+  .explain{padding:12px 13px 0}
+  .tabs{gap:2px;padding:10px}
+  .tab{padding:6px 8px}
+  .meta{font-size:11px}
+  #payload select{max-width:100%;margin-bottom:5px}
+}
+@media(max-width:380px){
+  #send{font-size:13px;white-space:nowrap}
+  .heading h1{font-size:23px}
+  .heading .outline{display:none}
+  #health{margin-left:0}
+  .bar{justify-content:space-between}
+}

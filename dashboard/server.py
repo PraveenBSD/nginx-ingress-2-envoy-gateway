@@ -50,7 +50,7 @@ def refresh():
                 if kind == "Node":
                     items["Minikube"] = ok("Ready")
                 if kind == "Deployment":
-                    label = {"echo": "Echo service", "ingress-nginx-controller": "NGINX",
+                    label = {"echo": "Echo service", "slash-demo": "FastAPI", "ingress-nginx-controller": "NGINX",
                              "envoy-gateway": "Envoy Gateway"}.get(name)
                     if name.startswith("envoy-default-lab-"):
                         label = "Envoy proxy"
@@ -83,7 +83,7 @@ def run(action):
         busy.release()
 
 
-def probe(name, path, version, payload):
+def probe(name, path, version, payload, host="lab.test", follow=True):
     """Allocate a random localhost port for this request and always tear it down."""
     try:
         ns, service = "ingress-nginx", "service/ingress-nginx-controller"
@@ -109,17 +109,25 @@ def probe(name, path, version, payload):
                 headers, body = Path(tmp)/"headers", Path(tmp)/"body"
                 args = ["curl", "-q", "-sS", "--globoff", "--noproxy", "*", "--path-as-is",
                         "--max-time", "15", "--http" + version, "--cacert", ".lab/cert.pem",
-                        "--resolve", f"lab.test:{port}:127.0.0.1", "-H", "Expect:",
+                        "--resolve", f"{host}:{port}:127.0.0.1", "-H", f"Host: {host}",
+                        "-H", "Accept: application/json", "-H", "Content-Type: application/octet-stream" if payload is not None else "Content-Type:", "-H", "Expect:",
                         "-D", str(headers), "-o", str(body), "-w", "%{response_code} %{http_version} %{time_total}",
-                        f"https://lab.test:{port}{path}"]
+                        f"https://{host}:{port}{path}"]
                 if payload is not None:
                     args.extend(["--data-binary", "@-"])
                 res = sp.run(args, input=payload, capture_output=True, timeout=18)
                 if res.returncode:
                     raise RuntimeError(res.stderr.decode(errors="replace"))
                 code, protocol, duration = res.stdout.decode().split()
-                return dict(code=code, protocol=protocol, ms=round(float(duration)*1000, 1),
+                result = dict(code=code, protocol=protocol, ms=round(float(duration)*1000, 1),
                             headers=headers.read_text(errors="replace"), body=body.read_text(errors="replace"))
+                # Replay one known FastAPI redirect, never an arbitrary Location.
+                if follow and host == "slash.test" and code == "307":
+                    match = re.search(r"^location: https://slash[.]test(/users|/teams/|/orders)$",
+                                      result["headers"], re.I | re.M)
+                    if match:
+                        result["final"] = probe(name, match[1], version, payload, host, False)
+                return result
         finally:
             proc.terminate()
             try:
@@ -179,8 +187,11 @@ class Handler(BaseHTTPRequestHandler):
             if self.path != "/compare":
                 return self.reply(404, {})
             path, version, method = data["path"], data["version"], data["method"]
-            if (not re.fullmatch(r"/[!-~]{0,2047}", path) or version not in ("1.1", "2")
+            if (not re.fullmatch(r"/[!-~]{0,2047}", path) or version not in ("1.0", "1.1", "2")
                     or method not in ("GET", "POST")):
+                raise ValueError()
+            host = data.get("host", "lab.test")
+            if host not in ("lab.test", "slash.test"):
                 raise ValueError()
             payload = None
             if method == "POST":
@@ -197,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(409, {"error": "Lab busy"})
         try:
             with ThreadPoolExecutor(2) as pool:
-                results = list(pool.map(lambda n: probe(n, path, version, payload), ["nginx", "envoy"]))
+                results = list(pool.map(lambda n: probe(n, path, version, payload, host), ["nginx", "envoy"]))
             self.reply(200, results)
         finally:
             busy.release()

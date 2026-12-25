@@ -6,18 +6,27 @@ function node(tag, text, cls = '') {
   return element;
 }
 const presets = [
-  ['Encoded slash', '/api/a%2Fb'],
-  ['Trailing slash', '/api/'],
-  ['Exact + slash', '/exact/'],
-  ['HTTP/2', '/api/version', '2'],
-  ['64 KiB + 1', '/upload', '1.1', 65537],
-  ['1 MiB + 1', '/api', '1.1', 1048577],
-  ['Query + hash', '/api/items?x=1&x=2#local'],
-  ['Double slash', '/api//items'],
-  ['Dot segments', '/api/a/../items'],
-  ['Fixed 503', '/fixed']
+  ['FastAPI', 'Regex vs prefix rewrite', '/rewrite/users/', 'The regex removes /rewrite and the final slash. FastAPI receives /users directly.', 'The prefix rule keeps the final slash. FastAPI sees /users/ and redirects to /users.'],
+  ['FastAPI', 'Prefix removal only', '/prefix/users/', 'Only /prefix is removed. FastAPI redirects /users/ to /users.'],
+  ['FastAPI', 'Extra trailing slash', '/users/', 'The proxy preserves /users/. FastAPI redirects to the registered path /users.'],
+  ['FastAPI', 'Missing trailing slash', '/teams', 'FastAPI adds the slash because the endpoint is registered as /teams/.'],
+  ['FastAPI', 'Redirects disabled', '/strict/users/', 'The strict router only accepts /strict/users. Python returns 404 without redirecting.'],
+  ['FastAPI', 'POST with a trailing slash', '/orders/', 'FastAPI returns 307. The HTTPS replay preserves the POST method and all 24 bytes.', null, 24],
+  ['FastAPI', 'Forwarded HTTPS trusted', '/users', 'Python uses the forwarded HTTPS scheme and serves the canonical URL directly.'],
+  ['FastAPI', 'Forwarded HTTPS ignored', '/untrusted/', 'The demo app ignores the forwarded scheme and generates an HTTP redirect. The lab stops before following it.'],
+  ['Paths', 'Encoded slash', '/api/a%2Fb', 'NGINX passes the encoded slash to the backend.', 'Envoy redirects to /api/a/b before contacting Python.'],
+  ['Paths', 'Prefix with trailing slash', '/api/', 'The prefix matches and the backend receives the trailing slash.'],
+  ['Paths', 'Exact path with extra slash', '/exact/', 'The exact route /exact does not match /exact/. The proxy returns 404.'],
+  ['Paths', 'Query and fragment', '/api/items?x=1&x=2#local', 'The client removes #local before sending. Both query values reach the application.'],
+  ['Paths', 'Double slash', '/api//items', 'The echo service receives both slashes.', 'Envoy merges adjacent slashes before forwarding.'],
+  ['Paths', 'Dot segments', '/api/a/../items', 'The original target reaches the backend.', 'Envoy resolves the parent segment to /api/items.'],
+  ['Protocol', 'HTTP/1.0', '/api/', 'NGINX accepts this legacy request and uses HTTP/1.1 upstream.', 'Envoy rejects HTTP/1.0 with 426 before the request reaches Python.', null, '1.0'],
+  ['Protocol', 'HTTP/2', '/api/version', 'TLS negotiates HTTP/2 with the client. The echo backend still receives HTTP/1.1.', null, null, '2'],
+  ['Limits', '64 KiB + 1 byte', '/upload', 'The Ingress body limit rejects 65,537 bytes.', 'The buffering policy rejects the same upload at 64 KiB.', 65537],
+  ['Limits', '1 MiB + 1 byte', '/api', 'The default 1 MiB body limit rejects the upload.', 'This streaming route forwards the full upload without a body limit policy.', 1048577],
+  ['Responses', 'Fixed 503', '/fixed', 'The application generates the maintenance message. Look for X-Lab-Origin in headers.', 'The gateway returns the maintenance message directly.']
 ];
-const steps = {start:'Start Minikube',controllers:'Install controllers',backend:'Deploy echo + TLS',routes:'Apply Ingress and routes'};
+const steps = {start:'Start Minikube',controllers:'Install controllers',backend:'Deploy backends + TLS',routes:'Apply Ingress and routes'};
 const actions = {...steps, setup:'Full setup', test:'Migration tests'};
 let view = 'compare', running = false, pending = false, lastLog, lastState, checks = [];
 function show(name) {
@@ -34,7 +43,7 @@ function message(text='') {
   el('alert').textContent = text;
 }
 function lock() {
-  document.querySelectorAll('[data-action], #request input, #request select, #request textarea, #send, #presets button')
+  document.querySelectorAll('[data-action], #request input, #request select, #request textarea, #send, #scenario')
     .forEach(button => button.disabled = running || pending);
 }
 async function post(path, data) {
@@ -49,24 +58,47 @@ function fields() {
   el('size').hidden = !el('body').hidden;
   el('size').disabled = el('size').hidden || el('payload').hidden;
 }
+function preview() {
+  const host = el('host').value;
+  const method = el('method').value;
+  const lines = [method+' https://'+host+el('path').value+' HTTP/'+el('version').value,
+    'Host: '+host, 'Accept: application/json'];
+  if (method === 'POST') {
+    const size = el('body').hidden ? el('size').value : new TextEncoder().encode(el('body').value).length;
+    lines.push('Content-Type: application/octet-stream','Content-Length: '+size);
+  }
+  el('wire').textContent = lines.join('\n');
+}
 el('request').oninput = () => {
   fields();
-  document.querySelectorAll('#presets button').forEach(b=>b.classList.remove('active'));
+  el('scenario').value = 'custom';
+  preview();
 };
-for (const [label, path, protocol='1.1', size] of presets) {
-  const button = node('button', label, path === el('path').value ? 'active' : '');
-  button.onclick = () => {
-    el('path').value = path;
-    el('version').value = protocol;
-    el('method').value = size ? 'POST' : 'GET';
-    el('mode').selectedIndex = 0;
-    el('size').value = size || 65537;
-    el('request').oninput();
-    button.classList.add('active');
-    el('request').requestSubmit();
-  };
-  el('presets').append(button);
-}
+let group;
+presets.forEach(([category,label],index) => {
+  if (group?.label !== category) {
+    group = document.createElement('optgroup');
+    group.label = category;
+    el('scenario').append(group);
+  }
+  group.append(new Option(label, index));
+});
+el('scenario').append(new Option('Custom request','custom'));
+el('scenario').onchange = () => {
+  const preset = presets[el('scenario').value];
+  if (!preset) return;
+  const [category,,path,,,size,version='1.1'] = preset;
+  el('host').value = category === 'FastAPI' ? 'slash.test' : 'lab.test';
+  el('path').value = path;
+  el('version').value = version;
+  el('method').value = size ? 'POST' : 'GET';
+  el('mode').selectedIndex = 0;
+  el('size').value = size || 65537;
+  fields();
+  preview();
+  el('request').requestSubmit();
+};
+preview();
 function response(id, result) {
   const container = el(id);
   const top = node('div','','row');
@@ -77,13 +109,34 @@ function response(id, result) {
   container.replaceChildren(top);
   if (result?.code) {
     const {code, protocol, ms, headers, body} = result;
-    const reason = {200:'OK',307:'Temporary Redirect',404:'Not Found',413:'Too Large',503:'Unavailable'};
+    const reason = {426:'Upgrade Required',200:'OK',307:'Temporary Redirect',404:'Not Found',413:'Too Large',503:'Unavailable'};
     top.append(node('span',code+' '+(reason[code] || ''),'badge '+(code === '200'?'ok':'warn')));
     const tabs = node('div','','tabs');
     const location = headers.match(/^location:\s*(.+)$/im)?.[1];
+    const preset = presets[el('scenario').value];
+    if (preset) container.append(node('p',id === 'nginx' ? preset[3] : preset[4] || preset[3],'explain'));
+    const read = name => headers.split('\n').find(line=>line.toLowerCase().startsWith(name+':'))?.split(': ').slice(1).join(': ').trim();
+    const path = read('x-lab-path');
+    if (path) {
+      const trace = node('div','','trace');
+      const items = [['Python path',path],['Forwarded proto',read('x-lab-proto')],['App scheme',read('x-lab-scheme')],['Location',location]];
+      if (result.final) items.push(['After redirect',result.final.code || 'Replay failed']);
+      for (const [key,value] of items) {
+        if (!value) continue;
+        const row=node('div',key,'row');
+        row.append(node('code',value));
+        trace.append(row);
+      }
+      container.append(trace);
+    }
     let formatted = body || (location ? 'Location: '+location+'\n\nEmpty response body' : 'Empty response body');
     try { formatted = JSON.stringify(JSON.parse(body), null, 2); } catch {}
-    for (const [name,value] of [['Body',formatted],['Headers',headers]]) {
+    const views = [['Body',formatted],['Headers',headers]];
+    if (result.final) {
+      const final = result.final;
+      views.push(['Final', final.error || final.body]);
+    }
+    for (const [name,value] of views) {
       const tab = node('button',name,'tab');
       tab.onclick = () => {
         for (const b of tabs.querySelectorAll('button')) b.classList.toggle('active',b === tab);
@@ -100,7 +153,7 @@ function response(id, result) {
 el('request').onsubmit = async event => {
   event.preventDefault();
   if (pending || running) return;
-  const data = {method:el('method').value,path:el('path').value,version:el('version').value};
+  const data = {host:el('host').value,method:el('method').value,path:el('path').value,version:el('version').value};
   if (data.method === 'POST') {
     if (el('body').hidden) data.size = Number(el('size').value);
     else data.body = el('body').value;
@@ -114,14 +167,10 @@ el('request').onsubmit = async event => {
     response('nginx',a); response('envoy',b);
     const status = a.error || b.error ? 'Connection failed' : a.code !== b.code ? 'Different status codes' :
       a.body !== b.body ? 'Same status · different bodies' : 'Matching status and body';
-    el('summary').textContent = data.method+' '+data.path.slice(0,48)+' · '+status;
+    el('summary').textContent = a.error || b.error ? status : 'NGINX '+a.code+' · Envoy '+b.code+' · '+status;
     let note = '';
     if (a.error || b.error) note = 'Check the Setup tab for missing resources or rerun the full setup.';
-    else if (b.code === '307') note = 'Envoy redirected this request to '+(b.headers.match(/^location:\s*(.+)$/im)?.[1] || 'a new URL')+'. Redirects are shown without following them.';
-    else if (a.code === '413' && b.code === '200') note = 'NGINX rejected this upload at its default 1 MiB limit. Envoy forwarded it to the echo service.';
-    else if (data.path.includes('#')) note = 'The client removes the fragment before sending the request. Use %23 for a literal hash.';
-    else if (data.path === '/fixed') note = 'NGINX uses the backend. Envoy generates its response directly. Compare the X-Lab-Origin header.';
-    else if (data.path.startsWith('/api') && a.code === '200') note = 'Compare target for path changes and protocol for the upstream HTTP version. The source field identifies the Envoy header filter.';
+    else if (a.final || b.final) note = 'Final shows the response after one HTTPS replay. The status above is the first response.';
     el('note').textContent = note;
   } catch(e) {message(e.message); el('summary').textContent='Request failed';}
   finally {pending=false;lock();}
@@ -145,7 +194,7 @@ document.querySelectorAll('[data-action]').forEach(button => button.onclick = as
 });
 function drawChecks() {
   const failed = checks.filter(line=>line.startsWith('FAIL'));
-  el('counts').textContent = (checks.length-failed.length)+' passed · '+failed.length+' failed · '+checks.length+'/49';
+  el('counts').textContent = (checks.length-failed.length)+' passed · '+failed.length+' failed · '+checks.length+'/69';
   el('checks').replaceChildren(...(el('failed').checked ? failed : checks).map(line=>node('div',line,'check')));
 }
 el('failed').onchange = drawChecks;
@@ -153,7 +202,7 @@ async function refresh() {
   try {
     const {cluster,job,busy} = await (await fetch('/state')).json();
     running = busy;
-    const ready = Object.keys(cluster.items).length >= 11 && Object.values(cluster.items).every(Boolean);
+    const ready = Object.keys(cluster.items).length >= 16 && Object.values(cluster.items).every(Boolean);
     el('health').textContent = ready ? 'Cluster ready' : 'Check setup';
     el('health').className = ready ? 'ready' : '';
     el('updated').textContent = cluster.at ? 'Cluster checked '+new Date(cluster.at*1000).toLocaleTimeString() : '';

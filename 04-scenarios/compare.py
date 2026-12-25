@@ -8,15 +8,15 @@ PORTS = {"service": 18080, "nginx": 18443, "envoy": 19443}
 failures = []
 
 
-def request(name, path, version="1.1", size=None):
+def request(name, path, version="1.1", size=None, host="lab.test"):
     port = PORTS[name]
     scheme = "http" if name == "service" else "https"
     args = [
         "curl", "-sS", "--max-time", "15", "--noproxy", "*", "--path-as-is",
         "--http" + version, "--cacert", ".lab/cert.pem",
-        "--resolve", f"lab.test:{port}:127.0.0.1",
+        "--resolve", f"{host}:{port}:127.0.0.1", "-H", f"Host: {host}",
         "-H", "Expect:", "-D", ".lab/headers", "-o", ".lab/body",
-        "-w", "%{response_code} %{http_version}", f"{scheme}://lab.test:{port}{path}",
+        "-w", "%{response_code} %{http_version}", f"{scheme}://{host}:{port}{path}",
     ]
     if size is not None:
         args.extend(["--data-binary", "@-"])
@@ -91,6 +91,51 @@ for proxy in ("nginx", "envoy"):
     check(proxy, "/fixed", 503, version="2")
     check(proxy, "/upload", size=65536, version="2")
     check(proxy, "/upload", 413, size=65537, version="2")
+
+def python_check(proxy, path, target, status, location=None, size=None):
+    case = f"{proxy:7} FastAPI {path}"
+    try:
+        code, _, body, headers = request(proxy, path, size=size, host="slash.test")
+        fields = dict(line.split(": ", 1) for line in headers.splitlines() if ": " in line)
+        scheme = "http" if path == "/untrusted/" else "https"
+        expected = (status, target, location, "https", scheme)
+        actual = (code, fields.get("x-lab-path"), fields.get("location"),
+                  fields.get("x-lab-proto"), fields.get("x-lab-scheme"))
+        if actual != expected:
+            raise ValueError(f"expected {expected}, got {actual}")
+        if code == 200:
+            data = json.loads(body)
+            if data["method"] != ("POST" if size else "GET") or data["bytes"] != (size or 0):
+                raise ValueError(data)
+        print("PASS", case, code, target, location or "direct")
+    except (ValueError, KeyError, subprocess.CalledProcessError) as error:
+        failures.append(case)
+        print("FAIL", case, error)
+
+
+for proxy in ("nginx", "envoy"):
+    base = "https://slash.test"
+    if proxy == "nginx":
+        python_check(proxy, "/rewrite/users/", "/users", 200)
+    else:
+        python_check(proxy, "/rewrite/users/", "/users/", 307, base + "/users")
+    python_check(proxy, "/prefix/users/", "/users/", 307, base + "/users")
+    python_check(proxy, "/users/", "/users/", 307, base + "/users")
+    python_check(proxy, "/teams", "/teams", 307, base + "/teams/")
+    python_check(proxy, "/strict/users/", "/strict/users/", 404)
+    python_check(proxy, "/orders/", "/orders/", 307, base + "/orders", 24)
+    python_check(proxy, "/orders", "/orders", 200, size=24)
+    python_check(proxy, "/untrusted/", "/untrusted/", 307, "http://slash.test/untrusted")
+    python_check(proxy, "/users", "/users", 200)
+    case = f"{proxy:7} HTTP/1.0 /api/"
+    try:
+        code, protocol, _, _ = request(proxy, "/api/", version="1.0")
+        if code != (200 if proxy == "nginx" else 426):
+            raise ValueError(code)
+        print("PASS", case, code, "response HTTP/" + protocol)
+    except (ValueError, subprocess.CalledProcessError) as error:
+        failures.append(case)
+        print("FAIL", case, error)
 
 print(f"{len(failures)} failures")
 sys.exit(bool(failures))
