@@ -12,7 +12,7 @@ header{position:sticky;top:0;z-index:4;background:#f7fbff;border-bottom:var(--bo
 .bar{height:64px;gap:22px}
 .brand,h1,h2,article strong,nav button{font-family:Space,system-ui,sans-serif;font-weight:700;letter-spacing:-.03em}
 .brand{font-size:17px;text-transform:uppercase}
-.brand span,.icon{background:var(--blue);border:var(--border);box-shadow:2px 2px var(--ink)}
+.brand span{background:var(--blue);border:var(--border);box-shadow:2px 2px var(--ink)}
 .brand span{width:22px;height:22px}
 .project,#health,small,#total,.meta,footer,.yaml-file,#summary,.badge,.good{font:500 12px/1.5 Jet,monospace}
 .project{color:var(--muted);padding-left:20px;border-left:1px solid var(--line)}
@@ -69,8 +69,8 @@ textarea{width:100%;margin-top:8px}
 article{display:flex;flex-direction:column;overflow:hidden}
 article>.row{padding:16px;border-bottom:var(--border);gap:6px}
 article strong{font-size:18px}
-.icon{display:inline-grid;place-items:center;color:white;font:700 16px Space,sans-serif;width:30px;height:30px;margin-right:11px}
-#nginx .icon{background:#007b59}
+article strong{display:inline-flex;align-items:center;gap:10px}
+.icon{width:32px;height:32px;object-fit:contain}
 .badge,.good,.warn{padding:4px 8px;border:1px solid currentColor;font:600 12px Jet,monospace}
 .warn,#alert{color:#934300;background:#fff2dc}
 .ok,.good{background:#eefff7}

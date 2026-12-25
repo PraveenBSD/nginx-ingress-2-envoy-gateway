@@ -28,6 +28,10 @@ assets = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/style.css": ("style.css", "text/css")}
 
 
+for brand in ("nginx", "envoy"):
+    logo = f"logos/{brand}.svg"
+    assets["/" + logo] = (logo, "image/svg+xml")
+
 for family in ("inter", "spacegrotesk", "jetbrainsmono"):
     font = f"fonts/{family}.woff2"
     assets["/" + font] = (font, "font/woff2")

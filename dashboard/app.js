@@ -194,7 +194,11 @@ function response(id, result) {
   const container = el(id);
   const top = node('div','','row');
   const title = node('strong',id === 'nginx' ? 'NGINX Ingress' : 'Envoy Gateway');
-  title.prepend(node('span',id === 'nginx' ? 'N' : 'E','icon'));
+  const logo = document.createElement('img');
+  logo.src = '/logos/' + id + '.svg';
+  logo.alt = '';
+  logo.className = 'icon';
+  title.prepend(logo);
   top.append(title);
   const pre = node('pre',result?.error || 'Waiting for a request…');
   container.replaceChildren(top);

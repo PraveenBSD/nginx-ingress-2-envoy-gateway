@@ -1,0 +1,1 @@
+The NGINX mark comes from [gilbarbara/logos](https://github.com/gilbarbara/logos/blob/main/logos/nginx.svg). The Envoy icon comes from [CNCF artwork](https://github.com/cncf/artwork/blob/master/projects/envoy/icon/color/envoy-icon-color.svg). Both identify the respective projects in the lab.
