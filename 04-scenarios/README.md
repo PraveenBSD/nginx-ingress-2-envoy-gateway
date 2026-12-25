@@ -1,6 +1,6 @@
 # 04 · What changed on the wire?
 
-Run `./04-scenarios/test.sh` from the root after setup. [Recorded output](results.txt) covers 77 requests against the pinned versions. [compare.py](compare.py) asserts the differences below. Results reflect these manifests and can change with listener settings, versions and application behavior.
+Run `./04-scenarios/test.sh` from the root after setup. [Recorded output](results.txt) covers 97 requests against the pinned versions. [compare.py](compare.py) asserts the differences below. Results reflect these manifests and can change with listener settings, versions and application behavior.
 
 ## 1. Trailing slash and matching
 
@@ -103,3 +103,37 @@ Use slash.test with the FastAPI endpoint registered at /api/get-user/. Neither p
 | %2F | 200 | 200 | 307 from Envoy, no Python path header |
 
 The missing-slash response contains the Python header and an absolute HTTPS Location. The encoded slash produces a relative Location on Envoy. Replaying the redirect hides this distinction, so inspect the first response.
+
+## 9. Store API
+
+The slash.test host serves a stateless FastAPI shop. These routes use the existing Python catch-all without path rewrites.
+
+| Request | What the customer sees |
+|---|---|
+| GET /api/products/ | Catalog with prices in INR and stock counts |
+| GET /api/products/?q=canvas | Filtered catalog |
+| GET /api/products/mug | One product. A missing SKU returns 404 |
+| GET /api/products%2Fmug | The encoded link redirects on Envoy by default |
+| POST /api/cart | Cart total and delivery charge, or 409 for insufficient stock |
+| POST /api/checkout | Demo order confirmation without a charge |
+| POST /api/checkout/ | FastAPI sends 307. The dashboard replays the JSON POST once over HTTPS |
+
+Example JSON for the cart and checkout requests
+
+```json
+{"items":[{"sku":"mug","quantity":1},{"sku":"tote","quantity":1}]}
+```
+
+## 10. Reversible Envoy experiments
+
+Apply solution creates one labeled Kubernetes resource, waits for an actual data-plane response and resends the selected request. Remove solution deletes that resource and retests. Only one experiment can be active across the lab. Remove it before running the baseline suite. Changes persist if you close the browser.
+
+| Scenario | Resource and scope | Expected change |
+|---|---|---|
+| Regex vs prefix | [Exact HTTPRoute](solutions/rewrite.yaml) for /rewrite/users/ | 307 → 200 |
+| Encoded product link or slash | [ClientTrafficPolicy](solutions/encoded.yaml) on the entire Gateway | Preserve encoded separators, 307 → 200 |
+| Double slash | [ClientTrafficPolicy](solutions/double.yaml) on the entire Gateway | Preserve repeated slashes. Get user changes from 200 to 404 |
+| HTTP/1.0 | [ClientTrafficPolicy](solutions/legacy.yaml) on the entire Gateway | Accept legacy HTTP with Host, 426 → 200 |
+| Default 1 MiB upload | [BackendTrafficPolicy](solutions/limit.yaml) on the baseline HTTPRoute | Reject the oversized request, 200 → 413 |
+
+These are lab compatibility experiments. Assess path authorization, legacy protocol exposure and buffering memory before any production change. Application-generated errors such as insufficient stock should remain visible. If the dashboard is unavailable, use the lab kubeconfig and delete only the active manifest, for example `kubectl --kubeconfig .lab/config -n default delete -f 04-scenarios/solutions/encoded.yaml`.

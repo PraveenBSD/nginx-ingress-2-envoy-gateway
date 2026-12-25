@@ -44,6 +44,51 @@ def kubectl(*args):
     return result.stdout
 
 
+# Only these fixed, repository-owned manifests can be created and removed.
+SOLUTIONS = {
+    "rewrite": ("slash.test", "/rewrite/users/", "1.1", None, "307", "200"),
+    "encoded": ("lab.test", "/api/a%2Fb", "1.1", None, "307", "200"),
+    "double": ("slash.test", "/api/get-user//", "1.1", None, "200", "404"),
+    "legacy": ("lab.test", "/api/", "1.0", None, "426", "200"),
+    "limit": ("lab.test", "/api", "1.1", 1048577, "200", "413"),
+}
+FIX_DIR = ROOT / "04-scenarios/solutions"
+
+
+def active_fix():
+    resources = json.loads(kubectl("get", "httproutes.gateway.networking.k8s.io,"
+                                   "clienttrafficpolicies.gateway.envoyproxy.io,"
+                                   "backendtrafficpolicies.gateway.envoyproxy.io",
+                                   "-n", "default", "-l", "gateway-lab=solution", "-o", "json"))
+    for item in resources["items"]:
+        name = item["metadata"]["name"]
+        if name.startswith("lab-fix-") and name[8:] in SOLUTIONS:
+            return name[8:]
+    return ""
+
+
+def change_fix(key, enable):
+    active = active_fix()
+    if (enable and active) or (not enable and active != key):
+        raise RuntimeError("The active solution changed. Refresh the dashboard.")
+    file = str(FIX_DIR / (key + ".yaml"))
+    if enable:
+        kubectl("create", "-n", "default", "-f", file)
+    else:
+        kubectl("delete", "-n", "default", "-f", file, "--wait=false")
+    host, path, version, size, before, after = SOLUTIONS[key]
+    # A successful Kubernetes API write can precede the proxy update.
+    deadline = time.monotonic() + 24
+    while time.monotonic() < deadline:
+        time.sleep(.65)
+        result = probe("envoy", path, version, b"x" * size if size else None, host, False)
+        if result.get("code") == (after if enable else before):
+            return {"active": active_fix()}
+    if enable:
+        kubectl("delete", "-n", "default", "-f", file, "--ignore-not-found")
+    raise RuntimeError("Proxy did not converge. The demo change was removed. Retry after checking Setup.")
+
+
 def refresh():
     global cluster
     while True:
@@ -74,7 +119,7 @@ def refresh():
                         for p in status.get("parents", []))
                 if kind == "Ingress":
                     items["Ingress / " + name] = True
-            cluster = {"items": items, "error": "", "at": time.time()}
+            cluster = {"active": active_fix(), "items": items, "error": "", "at": time.time()}
         except Exception as exc:
             cluster = {"items": {}, "error": str(exc)}
         time.sleep(5)
@@ -93,7 +138,7 @@ def run(action):
         busy.release()
 
 
-def probe(name, path, version, payload, host="lab.test", follow=True):
+def probe(name, path, version, payload, host="lab.test", follow=True, is_json=False):
     """Allocate a random localhost port for this request and always tear it down."""
     try:
         ns, service = "ingress-nginx", "service/ingress-nginx-controller"
@@ -117,10 +162,11 @@ def probe(name, path, version, payload, host="lab.test", follow=True):
             port = match[1]
             with TemporaryDirectory() as tmp:
                 headers, body = Path(tmp)/"headers", Path(tmp)/"body"
+                content_type = "application/json" if is_json else "application/octet-stream"
                 args = ["curl", "-q", "-sS", "--globoff", "--noproxy", "*", "--path-as-is",
                         "--max-time", "15", "--http" + version, "--cacert", ".lab/cert.pem",
                         "--resolve", f"{host}:{port}:127.0.0.1", "-H", f"Host: {host}",
-                        "-H", "Accept: application/json", "-H", "Content-Type: application/octet-stream" if payload is not None else "Content-Type:", "-H", "Expect:",
+                        "-H", "Accept: application/json", "-H", f"Content-Type: {content_type}" if payload is not None else "Content-Type:", "-H", "Expect:",
                         "-D", str(headers), "-o", str(body), "-w", "%{response_code} %{http_version} %{time_total}",
                         f"https://{host}:{port}{path}"]
                 if payload is not None:
@@ -133,10 +179,10 @@ def probe(name, path, version, payload, host="lab.test", follow=True):
                             headers=headers.read_text(errors="replace"), body=body.read_text(errors="replace"))
                 # Replay one known FastAPI redirect, never an arbitrary Location.
                 if follow and host == "slash.test" and code == "307":
-                    match = re.search(r"^location: https://slash[.]test(/users|/teams/|/orders|/api/get-user/)$",
+                    match = re.search(r"^location: https://slash[.]test(/users|/teams/|/orders|/api/get-user/|/api/products/|/api/checkout)$",
                                       result["headers"], re.I | re.M)
                     if match:
-                        result["final"] = probe(name, match[1], version, payload, host, False)
+                        result["final"] = probe(name, match[1], version, payload, host, False, is_json)
                 return result
         finally:
             proc.terminate()
@@ -185,7 +231,23 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError()
+            if self.path == "/solution":
+                key, enable = data["key"], data["enable"]
+                if key not in SOLUTIONS or type(enable) is not bool:
+                    raise ValueError()
+                if not busy.acquire(False):
+                    return self.reply(409, {"error": "Lab busy"})
+                try:
+                    change = change_fix(key, enable)
+                    cluster.update(change)
+                    return self.reply(200, change)
+                except (RuntimeError, sp.TimeoutExpired) as exc:
+                    return self.reply(409, {"error": str(exc)})
+                finally:
+                    busy.release()
             if self.path == "/run":
+                if cluster.get("active"):
+                    return self.reply(409, {"error": "Remove the solution before running baseline scripts."})
                 action = data.get("action")
                 if action not in ACTIONS:
                     raise ValueError()
@@ -203,6 +265,7 @@ class Handler(BaseHTTPRequestHandler):
             host = data.get("host", "lab.test")
             if host not in ("lab.test", "slash.test"):
                 raise ValueError()
+            is_json = data.get("json") is True
             payload = None
             if method == "POST":
                 if "body" in data:
@@ -218,11 +281,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(409, {"error": "Lab busy"})
         try:
             with ThreadPoolExecutor(2) as pool:
-                results = list(pool.map(lambda n: probe(n, path, version, payload, host), ["nginx", "envoy"]))
+                results = list(pool.map(lambda n: probe(n, path, version, payload, host, is_json=is_json), ["nginx", "envoy"]))
             try:
                 for result, docs in zip(results, manifests.examples(host, path)):
                     result["manifests"] = docs
-            except OSError as exc:
+                active = active_fix()
+                results[1]["active"] = active
+                results[1]["solutions"] = {k: (FIX_DIR / (k + ".yaml")).read_text() for k in SOLUTIONS}
+                if active:
+                    results[1]["manifests"].insert(0, {"name": "Active solution / " + active,
+                        "file": f"04-scenarios/solutions/{active}.yaml",
+                        "yaml": results[1]["solutions"][active]})
+            except (OSError, RuntimeError, sp.TimeoutExpired) as exc:
                 self.log_error("Cannot read lab examples: %s", exc)
             self.reply(200, results)
         finally:

@@ -75,4 +75,24 @@ PASS envoy   FastAPI /orders 200 /orders direct
 PASS envoy   FastAPI /untrusted/ 307 /untrusted/ http://slash.test/untrusted
 PASS envoy   FastAPI /users 200 /users direct
 PASS envoy   HTTP/1.0 /api/ 426 response HTTP/1.1
+PASS nginx   Shop /api/products/ 200 products ['mug', 'tote', 'journal']
+PASS nginx   Shop /api/products/?q=canvas 200 products ['tote']
+PASS nginx   Shop /api/products/mug 200 price 350
+PASS nginx   Shop /api/products%2Fmug 200 price 350
+PASS nginx   Shop /api/products/unknown 404 detail Product not found
+PASS nginx   Shop /api/cart 200 total 425
+PASS nginx   Shop /api/checkout 200 total 1000
+PASS nginx   Shop /api/checkout/ 307 location https://slash.test/api/checkout
+PASS nginx   Shop /api/cart 409 detail Only 3 left for Canvas tote
+PASS nginx   Shop /api/products 307 location https://slash.test/api/products/
+PASS envoy   Shop /api/products/ 200 products ['mug', 'tote', 'journal']
+PASS envoy   Shop /api/products/?q=canvas 200 products ['tote']
+PASS envoy   Shop /api/products/mug 200 price 350
+PASS envoy   Shop /api/products%2Fmug 307 location /api/products/mug
+PASS envoy   Shop /api/products/unknown 404 detail Product not found
+PASS envoy   Shop /api/cart 200 total 425
+PASS envoy   Shop /api/checkout 200 total 1000
+PASS envoy   Shop /api/checkout/ 307 location https://slash.test/api/checkout
+PASS envoy   Shop /api/cart 409 detail Only 3 left for Canvas tote
+PASS envoy   Shop /api/products 307 location https://slash.test/api/products/
 0 failures

@@ -8,7 +8,7 @@ PORTS = {"service": 18080, "nginx": 18443, "envoy": 19443}
 failures = []
 
 
-def request(name, path, version="1.1", size=None, host="lab.test"):
+def request(name, path, version="1.1", size=None, host="lab.test", basket=None):
     port = PORTS[name]
     scheme = "http" if name == "service" else "https"
     args = [
@@ -18,9 +18,11 @@ def request(name, path, version="1.1", size=None, host="lab.test"):
         "-H", "Expect:", "-D", ".lab/headers", "-o", ".lab/body",
         "-w", "%{response_code} %{http_version}", f"{scheme}://{host}:{port}{path}",
     ]
-    if size is not None:
+    if basket is not None:
+        args.extend(["-H", "Content-Type: application/json", "--data-binary", "@-"])
+    elif size is not None:
         args.extend(["--data-binary", "@-"])
-    result = subprocess.run(args, input=b"x" * (size or 0), capture_output=True, check=True)
+    result = subprocess.run(args, input=json.dumps(basket).encode() if basket is not None else b"x" * (size or 0), capture_output=True, check=True)
     status, protocol = result.stdout.decode().split()
     with open(".lab/body", "rb") as stream:
         body = stream.read()
@@ -144,6 +146,48 @@ for proxy in ("nginx", "envoy"):
     except (ValueError, subprocess.CalledProcessError) as error:
         failures.append(case)
         print("FAIL", case, error)
+
+def shop_check(proxy, path, expected, field, value, basket=None):
+    case = f"{proxy:7} Shop {path}"
+    try:
+        code, _, body, headers = request(proxy, path, host="slash.test", basket=basket)
+        if code != expected:
+            raise ValueError(f"expected {expected}, got {code}")
+        if code == 307:
+            actual = next((h.split(": ", 1)[1] for h in headers.splitlines()
+                           if h.lower().startswith("location:")), None)
+        else:
+            data = json.loads(body)
+            actual = data[field]
+            if field == "products":
+                actual = [item["sku"] for item in actual]
+            if field == "total" and data["charged"] is not False:
+                raise ValueError("expected a simulated order")
+        if actual != value:
+            raise ValueError(f"expected {value}, got {actual}")
+        print("PASS", case, code, field, actual)
+    except (ValueError, KeyError, subprocess.CalledProcessError) as error:
+        failures.append(case)
+        print("FAIL", case, error)
+
+
+mug = {"sku": "mug", "quantity": 1}
+tote = {"sku": "tote", "quantity": 1}
+for proxy in ("nginx", "envoy"):
+    shop_check(proxy, "/api/products/", 200, "products", ["mug", "tote", "journal"])
+    shop_check(proxy, "/api/products/?q=canvas", 200, "products", ["tote"])
+    shop_check(proxy, "/api/products/mug", 200, "price", 350)
+    if proxy == "nginx":
+        shop_check(proxy, "/api/products%2Fmug", 200, "price", 350)
+    else:
+        shop_check(proxy, "/api/products%2Fmug", 307, "location", "/api/products/mug")
+    shop_check(proxy, "/api/products/unknown", 404, "detail", "Product not found")
+    shop_check(proxy, "/api/cart", 200, "total", 425, {"items": [mug]})
+    shop_check(proxy, "/api/checkout", 200, "total", 1000, {"items": [mug, tote]})
+    shop_check(proxy, "/api/checkout/", 307, "location", "https://slash.test/api/checkout", {"items": [mug]})
+    shop_check(proxy, "/api/cart", 409, "detail", "Only 3 left for Canvas tote",
+               {"items": [dict(tote, quantity=4)]})
+    shop_check(proxy, "/api/products", 307, "location", "https://slash.test/api/products/")
 
 print(f"{len(failures)} failures")
 sys.exit(bool(failures))

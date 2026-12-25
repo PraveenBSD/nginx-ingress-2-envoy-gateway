@@ -6,6 +6,16 @@ function node(tag, text, cls = '') {
   return element;
 }
 const presets = [
+  ['Store','Browse products','/api/products/','Both storefronts request the same catalog. Add a product to see how a cart becomes a POST request.'],
+  ['Store','Search for a tote','/api/products/?q=canvas','The query reaches FastAPI. Only the canvas tote matches.'],
+  ['Store','Product details','/api/products/mug','The SKU in the path identifies the ceramic mug. Prices come from the store.'],
+  ['Store','Encoded product link','/api/products%2Fmug','NGINX forwards the encoded separator. FastAPI decodes it and finds the mug.', 'Envoy redirects the shopper to /api/products/mug first. Try preserving the encoded slash to avoid the extra request.'],
+  ['Store','Missing product','/api/products/unknown','FastAPI returns 404 for an unknown SKU. X-Lab-Path confirms the proxy reached the store.'],
+  ['Store','Preview cart','/api/cart','The store calculates prices and delivery. Add a tote to reach free delivery with a mug.',null,[{sku:'mug',quantity:1}]],
+  ['Store','Demo checkout','/api/checkout','Both proxies submit the same basket. No payment is taken and inventory stays unchanged.',null,[{sku:'mug',quantity:1},{sku:'tote',quantity:1}]],
+  ['Store','Not enough stock','/api/cart','Four totes were requested, but only three are available. This 409 comes from the store.',null,[{sku:'tote',quantity:4}]],
+  ['Store','Checkout redirect','/api/checkout/','FastAPI redirects the POST to /api/checkout. Open Final to verify the basket survived the 307.',null,[{sku:'mug',quantity:1}]],
+  ['Store','Catalog missing slash','/api/products','FastAPI adds the required slash. Both proxies pass the redirect back to the shopper.'],
   ['FastAPI', 'Regex vs prefix rewrite', '/rewrite/users/', 'The regex removes /rewrite and the final slash. FastAPI receives /users directly.', 'The prefix rule keeps the final slash. FastAPI sees /users/ and redirects to /users.'],
   ['FastAPI', 'Get user · trailing slash', '/api/get-user/', 'The registered path reaches Python unchanged. FastAPI returns 200.'],
   ['FastAPI', 'Get user · missing slash', '/api/get-user', 'FastAPI receives the slashless path and sends a 307 to /api/get-user/. The proxy passes it through.'],
@@ -35,6 +45,7 @@ const actions = {...steps, setup:'Full setup', test:'Migration tests'};
 let view = 'compare', running = false, pending = false, lastLog, lastState, checks = [];
 function show(name) {
   view = name;
+  el('removeFix').hidden = name === 'compare' && !el('solution').hidden && !!active;
   document.querySelectorAll('nav button').forEach(b => {
     b.classList.toggle('active', b.dataset.view === name);
     el(b.dataset.view).hidden = b.dataset.view !== name;
@@ -47,9 +58,124 @@ function message(text='') {
   el('alert').hidden = !text;
   el('alert').textContent = text;
 }
+// Only the browser stores quantities. Prices and shipping come from FastAPI.
+let products = [], basket = {};
+const money = value => '₹' + value.toLocaleString('en-IN');
+const shopPaths = {cart:'/api/cart', checkout:'/api/checkout'};
+function shopAction(path, items) {
+  const index = presets.findIndex(row=>row[0] === 'Store' && row[2] === path);
+  el('scenario').value = index;
+  choose(items);
+}
+function renderShop() {
+  el('products').replaceChildren();
+  for (const item of products) {
+    const tile = node('div','','product');
+    const info = node('div');
+    info.append(node('strong',item.name),node('div',money(item.price)+' · '+item.stock+' in stock','meta'));
+    const qty = basket[item.sku] || 0;
+    const controls = node('div','','qty');
+    for (const delta of [-1,1]) {
+      const button = node('button',delta === 1 ? '+' : '−');
+      button.setAttribute('aria-label',(delta===1?'Add ':'Remove ')+item.name);
+      button.dataset.blocked = String(delta===1 ? qty >= item.stock : !qty);
+      button.onclick = () => {
+        basket[item.sku] = qty + delta;
+        const items = Object.entries(basket).filter(([,n])=>n).map(([sku,quantity])=>({sku,quantity}));
+        shopAction(items.length ? shopPaths.cart : '/api/products/',items.length ? items : null);
+      };
+      controls.append(button);
+      if(delta === -1) controls.append(node('span',qty));
+    }
+    tile.append(info,controls);
+    el('products').append(tile);
+  }
+  const count = Object.values(basket).reduce((a,b)=>a+b,0);
+  el('checkout').dataset.blocked = String(!count);
+  el('cartTotal').textContent = count ? count+(count===1?' item':' items')+' · Calculating…' : 'Add an item to see the cart request.';
+  lock();
+}
+el('checkout').onclick = () => shopAction(shopPaths.checkout,
+  Object.entries(basket).filter(([,n])=>n).map(([sku,quantity])=>({sku,quantity})));
+el('resetCart').onclick = () => {basket={};shopAction('/api/products/');};
+function shopResult(data,a,b) {
+  if (el('store').hidden) return;
+  if (a.code !== '200' || a.body !== b.body) {
+    el('cartTotal').textContent = 'Check the two responses below.';
+    return;
+  }
+  const result = JSON.parse(a.body);
+  if (result.products) {
+    products = result.products;
+    renderShop();
+  } else if (result.total !== undefined) {
+    const confirmed = data.path === shopPaths.checkout;
+    el('cartTotal').textContent = (confirmed ? 'Demo order confirmed · ' : '') +
+      money(result.subtotal)+' + '+money(result.shipping)+' delivery = '+money(result.total);
+  }
+}
+// Compatibility experiments use one named resource at a time.
+const fixes = {
+  rewrite:['Exact path rewrite','Only /rewrite/users/','Send /users to Python directly, avoiding the 307.'],
+  encoded:['Encoded slashes','Gateway-wide','Preserve %2F for the application. Review authorization before changing path handling.'],
+  double:['Repeated slashes','Gateway-wide','Preserve both slashes like NGINX. The customer profile path will return 404.'],
+  legacy:['Legacy HTTP','Gateway-wide','Allow HTTP/1.0 with Host. This compatibility option also enables HTTP/0.9 in Envoy.'],
+  limit:['Upload limit','Baseline HTTPRoute','Buffer up to 1 MiB and reject larger requests with 413. Buffering uses memory.']
+};
+let active = '', previous = '', latest = '', selectedFix = '';
+function experiment(data) {
+  if (data.host === 'slash.test') return ({
+    '/api/products%2Fmug':'encoded','/rewrite/users/':'rewrite','/api/get-user%2F':'encoded','/api/get-user//':'double'
+  })[data.path];
+  if (data.version === '1.0') return 'legacy';
+  if (data.path === '/api' && data.size > 1048576) return 'limit';
+  return ({'/api/a%2Fb':'encoded','/api//items':'double'})[data.path];
+}
+function activeBanner(key) {
+  active = key;
+  el('removeFix').hidden = !!key && view === 'compare' && !el('solution').hidden && selectedFix === key;
+  el('activeFix').hidden = !key;
+  if (key) el('fixTitle').textContent = fixes[key][0]+' active · '+fixes[key][1];
+}
+function describe(r) {
+  if (!r.code) return 'Unavailable';
+  let path;
+  try { const body = JSON.parse(r.body); path = body.target || body.path; } catch {}
+  return r.code + (path ? ' '+path : '');
+}
+function solution(data,b) {
+  selectedFix = experiment(data);
+  latest = describe(b);
+  activeBanner(b.active || '');
+  const key = selectedFix;
+  el('solution').hidden = !key || !b.solutions?.[key] || !!(active && active !== key);
+  if (el('solution').hidden) return;
+  const [name,scope,tip] = fixes[key];
+  el('fixName').textContent = name+' · '+scope;
+  el('fixTip').textContent = tip;
+  el('fixYaml').textContent = b.solutions[key];
+  el('toggleFix').textContent = active ? 'Remove solution' : 'Apply solution';
+  el('removeFix').hidden = !!active && view === 'compare';
+  el('delta').textContent = previous ? 'Envoy before: '+previous+' → after: '+latest : '';
+}
+async function toggleSolution() {
+  if (pending || running) return;
+  const key = active || selectedFix;
+  pending = true; lock(); message();
+  el('progress').textContent = active ? 'Restoring baseline…' : 'Applying and checking Envoy…';
+  try {
+    const result = await post('/solution',{key,enable:!active});
+    previous = key === selectedFix ? latest : '';
+    activeBanner(result.active);
+    pending=false; running=false; lock();
+    el('request').requestSubmit();
+  } catch(e) { pending=false; message(e.message); lock(); }
+  finally {el('progress').textContent='';}
+}
+el('removeFix').onclick = el('toggleFix').onclick = toggleSolution;
 function lock() {
-  document.querySelectorAll('[data-action], #request input, #request select, #request textarea, #send, #scenario, #groups button')
-    .forEach(button => button.disabled = running || pending);
+  document.querySelectorAll('[data-action], #request input, #request select, #request textarea, #send, #scenario, #groups button, #store button, #toggleFix, #removeFix')
+    .forEach(button => button.disabled = running || pending || button.dataset.blocked === "true" || (!!active && !!button.dataset.action));
 }
 async function post(path, data) {
   const r = await fetch(path, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -70,13 +196,15 @@ function preview() {
     'Host: '+host, 'Accept: application/json'];
   if (method === 'POST') {
     const size = el('body').hidden ? el('size').value : new TextEncoder().encode(el('body').value).length;
-    lines.push('Content-Type: application/octet-stream','Content-Length: '+size);
+    lines.push('Content-Type: '+(el('mode').value === 'JSON' ? 'application/json' : 'application/octet-stream'),'Content-Length: '+size);
   }
   el('wire').textContent = lines.join('\n');
 }
 el('request').oninput = () => {
   fields();
   el('scenario').value = 'custom';
+  el('solution').hidden = true;
+  el('removeFix').hidden = false;
   highlight();
   preview();
 };
@@ -106,7 +234,7 @@ for (const [title, entries] of groups) {
   const summary = node('summary',title);
   summary.append(node('span',entries.length));
   section.append(summary);
-  section.open = title === 'FastAPI' || title === 'Get user';
+  section.open = title === 'Store' || title === 'Get user';
   for (const [label,index] of entries) {
     const text = label[0].toUpperCase()+label.slice(1);
     group.append(new Option(text,index));
@@ -120,6 +248,7 @@ addScenario(el('groups'),'Custom request','custom');
 function highlight() {
   const key = el('scenario').value;
   const preset = presets[key];
+  el('store').hidden = !['Browse products','Preview cart','Demo checkout'].includes(preset?.[1]);
   el('title').textContent = preset?.[1] || 'Custom request';
   el('category').textContent = preset ? 'Scenario  /  '+preset[0] : 'Request builder';
   for (const b of document.querySelectorAll('#groups button')) {
@@ -130,20 +259,28 @@ function highlight() {
   }
 }
 highlight();
-el('scenario').onchange = () => {
+el('scenario').onchange = () => choose();
+function choose(items) {
+  previous = '';
   highlight();
   const preset = presets[el('scenario').value];
   if (!preset) {
     el('path').focus();
     return;
   }
-  const [category,,path,,,size,version='1.1'] = preset;
-  el('host').value = category === 'FastAPI' ? 'slash.test' : 'lab.test';
+  const [category,label,path,,,size,version='1.1'] = preset;
+  const lines = items || (Array.isArray(size) ? size : null);
+  if (category === 'Store') {
+    basket = Object.fromEntries((lines || []).map(x=>[x.sku,x.quantity]));
+    renderShop();
+  }
+  el('host').value = ['FastAPI','Store'].includes(category) ? 'slash.test' : 'lab.test';
   el('path').value = path;
   el('version').value = version;
   el('method').value = size ? 'POST' : 'GET';
-  el('mode').selectedIndex = 0;
-  el('size').value = size || 65537;
+  el('mode').selectedIndex = lines ? 2 : 0;
+  if (lines) el('body').value = JSON.stringify({items:lines}, null, 2);
+  el('size').value = typeof size === 'number' ? size : 65537;
   fields();
   preview();
   el('request').requestSubmit();
@@ -209,7 +346,9 @@ function response(id, result) {
     const tabs = node('div','','tabs');
     const location = headers.match(/^location:\s*(.+)$/im)?.[1];
     const preset = presets[el('scenario').value];
-    if (preset) container.append(node('p',id === 'nginx' ? preset[3] : preset[4] || preset[3],'explain'));
+    if (id === 'envoy' && active && selectedFix === active) {
+      container.append(node('p','Solution active. '+fixes[active][2],'explain'));
+    } else if (preset) container.append(node('p',id === 'nginx' ? preset[3] : preset[4] || preset[3],'explain'));
     const read = name => headers.split('\n').find(line=>line.toLowerCase().startsWith(name+':'))?.split(': ').slice(1).join(': ').trim();
     const path = read('x-lab-path');
     if (path) {
@@ -252,15 +391,20 @@ el('request').onsubmit = async event => {
   const data = {host:el('host').value,method:el('method').value,path:el('path').value,version:el('version').value};
   if (data.method === 'POST') {
     if (el('body').hidden) data.size = Number(el('size').value);
-    else data.body = el('body').value;
+    else { data.body = el('body').value; data.json = el('mode').value === 'JSON'; }
   }
   pending = true; lock(); message();
+  el('solution').hidden = true;
+  el('removeFix').hidden = false;
   el('summary').textContent = 'Connecting to both proxies…';
   el('note').textContent = '';
   response('nginx'); response('envoy');
   try {
     const [a,b] = await post('/compare',data);
+    solution(data,b);
+    shopResult(data,a,b);
     response('nginx',a); response('envoy',b);
+    previous = '';
     const status = a.error || b.error ? 'Connection failed' : a.code !== b.code ? 'Different status codes' :
       a.body !== b.body ? 'Same status · different bodies' : 'Matching status and body';
     el('summary').textContent = a.error || b.error ? status : 'NGINX '+a.code+' · Envoy '+b.code+' · '+status;
@@ -290,7 +434,7 @@ document.querySelectorAll('[data-action]').forEach(button => button.onclick = as
 });
 function drawChecks() {
   const failed = checks.filter(line=>line.startsWith('FAIL'));
-  el('counts').textContent = (checks.length-failed.length)+' passed · '+failed.length+' failed · '+checks.length+'/77';
+  el('counts').textContent = (checks.length-failed.length)+' passed · '+failed.length+' failed · '+checks.length+'/97';
   el('checks').replaceChildren(...(el('failed').checked ? failed : checks).map(line=>node('div',line,'check')));
 }
 el('failed').onchange = drawChecks;
@@ -298,6 +442,7 @@ async function refresh() {
   try {
     const {cluster,job,busy} = await (await fetch('/state')).json();
     running = busy;
+    if (!pending && cluster.active !== undefined) activeBanner(cluster.active);
     const ready = Object.keys(cluster.items).length >= 16 && Object.values(cluster.items).every(Boolean);
     el('health').textContent = ready ? 'Cluster ready' : 'Check setup';
     el('health').className = ready ? 'ready' : '';
