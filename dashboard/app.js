@@ -39,15 +39,16 @@ function show(name) {
     b.classList.toggle('active', b.dataset.view === name);
     el(b.dataset.view).hidden = b.dataset.view !== name;
   });
+  highlight();
   el('console').hidden = name === 'compare' || !lastState || lastState === 'idle';
 }
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.view));
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { show(b.dataset.view); window.scrollTo(0,0); });
 function message(text='') {
   el('alert').hidden = !text;
   el('alert').textContent = text;
 }
 function lock() {
-  document.querySelectorAll('[data-action], #request input, #request select, #request textarea, #send, #scenario')
+  document.querySelectorAll('[data-action], #request input, #request select, #request textarea, #send, #scenario, #groups button')
     .forEach(button => button.disabled = running || pending);
 }
 async function post(path, data) {
@@ -76,21 +77,66 @@ function preview() {
 el('request').oninput = () => {
   fields();
   el('scenario').value = 'custom';
+  highlight();
   preview();
 };
-let group;
-presets.forEach(([category,label],index) => {
-  if (group?.label !== category) {
-    group = document.createElement('optgroup');
-    group.label = category;
-    el('scenario').append(group);
-  }
-  group.append(new Option(label, index));
+// The sidebar and phone selector share the same scenario IDs and actions.
+const groups = new Map();
+presets.forEach(([category, label], index) => {
+  const title = label.startsWith('Get user ·') ? 'Get user' : category;
+  if (!groups.has(title)) groups.set(title, []);
+  groups.get(title).push([label.replace('Get user · ', ''), index]);
 });
+el('total').textContent = presets.length;
+function addScenario(container, label, index) {
+  const button = node('button', label);
+  button.dataset.index = index;
+  button.onclick = () => {
+    el('scenario').value = index;
+    show('compare');
+    el('scenario').onchange();
+    window.scrollTo(0,0);
+  };
+  container.append(button);
+}
+for (const [title, entries] of groups) {
+  const group = document.createElement('optgroup');
+  group.label = title;
+  const section = node('details');
+  const summary = node('summary',title);
+  summary.append(node('span',entries.length));
+  section.append(summary);
+  section.open = title === 'FastAPI' || title === 'Get user';
+  for (const [label,index] of entries) {
+    const text = label[0].toUpperCase()+label.slice(1);
+    group.append(new Option(text,index));
+    addScenario(section,text,index);
+  }
+  el('groups').append(section);
+  el('scenario').append(group);
+}
 el('scenario').append(new Option('Custom request','custom'));
+addScenario(el('groups'),'Custom request','custom');
+function highlight() {
+  const key = el('scenario').value;
+  const preset = presets[key];
+  el('title').textContent = preset?.[1] || 'Custom request';
+  el('category').textContent = preset ? 'Scenario  /  '+preset[0] : 'Request builder';
+  for (const b of document.querySelectorAll('#groups button')) {
+    const current = b.dataset.index === key && view === 'compare';
+    b.classList.toggle('current',current);
+    if (current) b.setAttribute('aria-current','page');
+    else b.removeAttribute('aria-current');
+  }
+}
+highlight();
 el('scenario').onchange = () => {
+  highlight();
   const preset = presets[el('scenario').value];
-  if (!preset) return;
+  if (!preset) {
+    el('path').focus();
+    return;
+  }
   const [category,,path,,,size,version='1.1'] = preset;
   el('host').value = category === 'FastAPI' ? 'slash.test' : 'lab.test';
   el('path').value = path;

@@ -28,6 +28,11 @@ assets = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/style.css": ("style.css", "text/css")}
 
 
+for family in ("inter", "spacegrotesk", "jetbrainsmono"):
+    font = f"fonts/{family}.woff2"
+    assets["/" + font] = (font, "font/woff2")
+
+
 def kubectl(*args):
     result = sp.run(K + list(args), capture_output=True, text=True, timeout=8)
     if result.returncode:
