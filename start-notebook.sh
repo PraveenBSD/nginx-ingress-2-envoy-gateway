@@ -22,4 +22,4 @@ if [[ ${1:-} == --install-only ]]; then
   python -m jupyterlab --version
   exit 0
 fi
-exec python -m jupyterlab --ip=127.0.0.1 Gateway-Lab.ipynb
+exec python -m jupyterlab --ip=127.0.0.1 notebooks/00-start-here.ipynb
